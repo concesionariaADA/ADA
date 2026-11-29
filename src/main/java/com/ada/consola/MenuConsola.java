@@ -46,6 +46,9 @@ import java.util.regex.Pattern;
  * <p>In the registration (alta) the required data is marked with an asterisk; in the
  * modification an empty Enter keeps the current value, so nothing is marked.
  *
+ * <p>Modify and delete find the vehicle by its serial number (VIN or frame number), the
+ * identifier the user knows; the internal id is never asked for nor shown.
+ *
  * <p>Input and output are injected, so the menu runs the same on a real terminal and in tests.
  * The end of the input (EOF) ends the menu without an exception.
  */
@@ -246,7 +249,7 @@ public class MenuConsola {
      * and an invalid one is asked again right away.
      */
     private void modificarVehiculo() throws ExcepcionNegocio {
-        Vehiculo vehiculo = servicio.buscarPorId(leerId());
+        Vehiculo vehiculo = leerVehiculoPorNumeroSerie();
         salida.println(vehiculo);
         salida.println("Presione Enter para conservar el valor actual.");
         vehiculo.setPrecio(leerDato("Precio [" + mostrar(vehiculo.getPrecio()) + "]: ", vehiculo.getPrecio(),
@@ -264,7 +267,7 @@ public class MenuConsola {
 
     /** 5. Shows the vehicle and deletes it after an explicit "s". */
     private void bajaVehiculo() throws ExcepcionNegocio {
-        Vehiculo vehiculo = servicio.buscarPorId(leerId());
+        Vehiculo vehiculo = leerVehiculoPorNumeroSerie();
         salida.println(vehiculo);
         while (true) {
             String respuesta = leerLinea("¿Confirma la baja? (s/n): ").toLowerCase(Locale.ROOT);
@@ -475,9 +478,19 @@ public class MenuConsola {
         }
     }
 
-    /** Asks for a vehicle id: a positive integer with digits only. */
-    private Long leerId() {
-        return leerDato("Id del vehículo: ", null, MenuConsola::aLargoNoNegativo, id -> { });
+    /**
+     * Asks for a serial number (VIN or frame number) until an active vehicle has it. A blank or
+     * unknown one shows the service's {@code "⚠ "} message and is asked again.
+     */
+    private Vehiculo leerVehiculoPorNumeroSerie() {
+        while (true) {
+            String serie = leerLinea(pregunta(obligatorio("Número de serie (VIN o cuadro)")));
+            try {
+                return servicio.buscarPorNumeroSerie(serie);
+            } catch (ExcepcionNegocio e) {
+                salida.println(AVISO + e.getMessage());
+            }
+        }
     }
 
     /** Asks for a text until it is not empty. */
@@ -544,20 +557,6 @@ public class MenuConsola {
         comprobarDigitos(texto);
         try {
             return Integer.valueOf(texto);
-        } catch (NumberFormatException e) {
-            throw new FormatoInvalido(NUMERO_GRANDE);
-        }
-    }
-
-    /**
-     * Converts digits only into a Long with {@link Long#valueOf(String)}.
-     *
-     * @throws FormatoInvalido if it is empty, negative, has other characters or is too large
-     */
-    private static Long aLargoNoNegativo(String texto) throws FormatoInvalido {
-        comprobarDigitos(texto);
-        try {
-            return Long.valueOf(texto);
         } catch (NumberFormatException e) {
             throw new FormatoInvalido(NUMERO_GRANDE);
         }

@@ -79,6 +79,12 @@ class ServicioStockTest {
         }
 
         @Override
+        public Optional<Vehiculo> buscarPorNumeroSerie(String numeroSerie) {
+            return activos.values().stream()
+                    .filter(v -> v.getNumeroSerie().equalsIgnoreCase(numeroSerie.trim())).findFirst();
+        }
+
+        @Override
         public boolean existeNumeroSerie(String numeroSerie, Long excluirId) {
             boolean propio = excluirId != null
                     && numeroSerie.equalsIgnoreCase(serieGuardada.get(excluirId));
@@ -233,6 +239,43 @@ class ServicioStockTest {
         assertEquals("No existe un vehículo con id " + moto.getId() + ".",
                 assertThrows(VehiculoNoEncontradoException.class,
                         () -> servicio.darDeBaja(moto.getId())).getMessage());
+    }
+
+    @Test
+    void buscarPorNumeroSerieIgnoraMayusculasYEspaciosYSoloEncuentraActivos() throws Exception {
+        Vehiculo auto = servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo moto = servicio.registrar(moto("CUADRO-1"));
+
+        assertEquals(auto, servicio.buscarPorNumeroSerie(" 8ajba3cd1n1234567 "));
+        assertEquals(auto.getId(), servicio.buscarPorNumeroSerie("8AJBA3CD1N1234567").getId());
+        assertEquals(moto, servicio.buscarPorNumeroSerie("cuadro-1"));
+
+        VehiculoNoEncontradoException e = assertThrows(VehiculoNoEncontradoException.class,
+                () -> servicio.buscarPorNumeroSerie(" xyz-9 "));
+        assertEquals("No existe un vehículo con número de serie XYZ-9.", e.getMessage());
+        assertEquals("XYZ-9", e.getNumeroSerie());
+
+        // A deleted vehicle is not found any more.
+        servicio.darDeBaja(moto.getId());
+        assertEquals("No existe un vehículo con número de serie CUADRO-1.",
+                assertThrows(VehiculoNoEncontradoException.class,
+                        () -> servicio.buscarPorNumeroSerie("CUADRO-1")).getMessage());
+
+        for (String vacio : new String[]{"", "   ", null}) {
+            DatoInvalidoException invalido = assertThrows(DatoInvalidoException.class,
+                    () -> servicio.buscarPorNumeroSerie(vacio));
+            assertEquals("El número de serie es obligatorio.", invalido.getMessage());
+            assertEquals("numeroSerie", invalido.getCampo());
+        }
+        assertEquals(2, repositorio.guardados);
+    }
+
+    @Test
+    void noEncontradoPorIdConservaSuMensaje() {
+        VehiculoNoEncontradoException e = assertThrows(VehiculoNoEncontradoException.class,
+                () -> servicio.buscarPorId(8L));
+        assertEquals("No existe un vehículo con id 8.", e.getMessage());
+        assertEquals(8L, e.getId());
     }
 
     @Test

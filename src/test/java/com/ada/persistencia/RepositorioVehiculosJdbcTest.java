@@ -189,6 +189,29 @@ class RepositorioVehiculosJdbcTest {
     }
 
     @Test
+    void buscaPorNumeroSerieActivoIgnorandoMayusculas() {
+        Motocicleta moto = completar(new Motocicleta(), "TEST-CUADRO-7");
+        moto.setEstilo(EstiloMotocicleta.CALLE);
+        moto.setCilindrada(110);
+        Long id = repositorio.guardar(moto).getId();
+        Automovil auto = completar(new Automovil(), "TESTVIN0000000008");
+        auto.setCarroceria(TipoCarroceria.SEDAN);
+        Long idBaja = repositorio.guardar(auto).getId();
+        repositorio.eliminar(idBaja);
+
+        Vehiculo encontrado = repositorio.buscarPorNumeroSerie(" test-cuadro-7 ").orElseThrow();
+        assertEquals(id, encontrado.getId());
+        assertInstanceOf(Motocicleta.class, encontrado);
+        assertEquals("TEST-CUADRO-7", encontrado.getNumeroSerie());
+        assertEquals(110, ((Motocicleta) encontrado).getCilindrada());
+        assertEquals(Optional.empty(), repositorio.buscarPorNumeroSerie("TESTVIN0000000008"),
+                "a deleted vehicle is not found");
+        assertEquals(Optional.empty(), repositorio.buscarPorNumeroSerie("NO-EXISTE-123"));
+        // Exact match: a LIKE wildcard does not match anything.
+        assertEquals(Optional.empty(), repositorio.buscarPorNumeroSerie("TEST-CUADRO-%"));
+    }
+
+    @Test
     void catalogoCreaModelosDeLaMarcaYTipo() {
         ElementoCatalogo marca = primeraMarca(TipoVehiculo.MOTOCICLETA);
         int id = catalogo.crearModelo(marca.getId(), TipoVehiculo.MOTOCICLETA, "Modelo nuevo ADA");

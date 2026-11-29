@@ -313,10 +313,14 @@ public abstract class Vehiculo implements Comercializable, Serializable {
         return Objects.hash(getClass(), numeroSerie);
     }
 
-    /** One line with the TFI data, e.g. "#3 Automóvil Toyota Corolla 2024, Blanco, Nueva 0 km, ...". */
+    /**
+     * One line with the TFI data, starting with the serial number the user searches by (the id
+     * is internal and never shown), e.g. "8AJBA3CD1N1234567 Automóvil Toyota Corolla 2024,
+     * Blanco, Nueva 0 km, ...".
+     */
     @Override
     public String toString() {
-        return "#" + id + " " + getTipo().getDescripcion() + " " + marca + " " + modelo + " " + anio
+        return numeroSerie + " " + getTipo().getDescripcion() + " " + marca + " " + modelo + " " + anio
                 + ", " + color + ", " + (condicion == null ? "-" : condicion.getDescripcion())
                 + " " + kilometraje + " km, $ " + (precio == null ? "-" : precio.toPlainString())
                 + " [" + (estado == null ? "-" : estado.getDescripcion()) + "] - " + getDetalleTipo();

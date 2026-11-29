@@ -42,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MenuConsolaTest {
 
     private static final String OPCION_INVALIDA = "⚠ Opción inválida, ingrese un número entre 0 y 6.";
+    private static final String PREGUNTA_SERIE = "Número de serie (VIN o cuadro)*: ";
+    private static final String SERIE_OBLIGATORIA = "⚠ El número de serie es obligatorio.";
     private static final String MENU = "=== ADA - Concesionaria ===\n"
             + "1. Listar stock\n"
             + "2. Alta de vehículo\n"
@@ -109,6 +111,13 @@ class MenuConsolaTest {
             comprobarConexion();
             return activos.values().stream()
                     .filter(v -> v.getMarca().toLowerCase().contains(texto.toLowerCase())).toList();
+        }
+
+        @Override
+        public Optional<Vehiculo> buscarPorNumeroSerie(String numeroSerie) {
+            comprobarConexion();
+            return activos.values().stream()
+                    .filter(v -> v.getNumeroSerie().equalsIgnoreCase(numeroSerie.trim())).findFirst();
         }
 
         @Override
@@ -488,10 +497,14 @@ class MenuConsolaTest {
     @Test
     void modificarNoMarcaAsteriscosYVuelveAPedirElPrecioInvalidoConservandoLoDemas() {
         Automovil auto = autoGuardado("8AJBA3CD1N1234567");
-        String salida = ejecutar("4", "+1", "1", "abc", "-5", "0", "1e5", "250,5", "", "5", "", "", "0");
+        String salida = ejecutar("4", "NOEXISTE", "8ajba3cd1n1234567", "abc", "-5", "0", "1e5", "250,5", "", "5",
+                "", "", "0");
 
-        assertFalse(salida.contains("*"), salida);
-        assertEquals(1, contar(salida, "⚠ Ingrese un número entero."), salida);
+        // Only the serial number used to find the vehicle is required; the fields keep their value.
+        assertEquals(2, contar(salida, PREGUNTA_SERIE), salida);
+        assertEquals(1, contar(salida, "⚠ No existe un vehículo con número de serie NOEXISTE."), salida);
+        assertFalse(salida.substring(salida.indexOf("Presione Enter")).contains("*"), salida);
+        assertEquals(0, contar(salida, "⚠ Ingrese un número entero."), salida);
         assertEquals(2, contar(salida, "⚠ Ingrese un importe numérico"), salida);
         assertEquals(1, contar(salida, "⚠ No se admiten números negativos."), salida);
         assertEquals(1, contar(salida, "⚠ El precio debe ser mayor a cero."), salida);
@@ -534,9 +547,10 @@ class MenuConsolaTest {
     @Test
     void modificarConservaLosValoresConEnterVacio() {
         Automovil auto = autoGuardado("8AJBA3CD1N1234567");
-        String salida = ejecutar("4", "x", "1", "", "Verde", "", "2", "0");
+        String salida = ejecutar("4", "8ajba3cd1n1234567", "", "Verde", "", "2", "0");
 
-        assertTrue(salida.contains("⚠ Ingrese un número entero."), salida);
+        assertEquals(1, contar(salida, PREGUNTA_SERIE), salida);
+        assertTrue(salida.contains(PREGUNTA_SERIE + "8AJBA3CD1N1234567 Automóvil Toyota Etios 2023"), salida);
         assertTrue(salida.contains("Precio [100]: "), salida);
         assertTrue(salida.contains("Color [Rojo]: "), salida);
         assertTrue(salida.contains("Kilometraje [0]: "), salida);
@@ -550,24 +564,64 @@ class MenuConsolaTest {
     }
 
     @Test
-    void modificarIdInexistenteMuestraElMensaje() {
-        String salida = ejecutar("4", "7", "0");
-        assertTrue(salida.contains("⚠ No existe un vehículo con id 7."), salida);
+    void modificarConSerieInexistenteOVaciaLaVuelveAPedirYSigue() {
+        Motocicleta moto = motoGuardada("CUADRO-1");
+        String salida = ejecutar("4", "7", "", " xyz-9 ", " cuadro-1 ", "60", "", "", "", "0");
+
+        assertEquals(4, contar(salida, PREGUNTA_SERIE), salida);
+        assertEquals(1, contar(salida, "⚠ No existe un vehículo con número de serie 7."), salida);
+        assertEquals(1, contar(salida, "⚠ No existe un vehículo con número de serie XYZ-9."), salida);
+        assertEquals(1, contar(salida, SERIE_OBLIGATORIA), salida);
+        // Each warning comes before the vehicle is shown; the menu is not shown again in between.
+        assertTrue(salida.lastIndexOf("⚠ No existe") < salida.indexOf(moto.toString()), salida);
         assertEquals(2, contar(salida, MENU), salida);
+        assertEquals(new BigDecimal("60"), moto.getPrecio());
+        assertEquals(2, repositorio.guardados);
+        assertTrue(salida.contains("✔ Vehículo modificado: " + moto), salida);
+    }
+
+    @Test
+    void bajaPorNumeroDeSerieDesconocidoLoVuelveAPedirYDaDeBajaElCorrecto() {
+        Automovil auto = autoGuardado("8AJBA3CD1N1234567");
+        Motocicleta moto = motoGuardada("CUADRO-1");
+        String salida = ejecutar("5", "cuadro-9", "  ", "cuadro-1", "s", "0");
+
+        assertEquals(3, contar(salida, PREGUNTA_SERIE), salida);
+        assertEquals(1, contar(salida, "⚠ No existe un vehículo con número de serie CUADRO-9."), salida);
+        assertEquals(1, contar(salida, SERIE_OBLIGATORIA), salida);
+        assertTrue(salida.contains(moto + "\n¿Confirma la baja? (s/n): ✔ Vehículo dado de baja."), salida);
+        assertEquals(List.of(auto), List.copyOf(repositorio.activos.values()));
+        assertEquals(2, contar(salida, MENU), salida);
+    }
+
+    @Test
+    void nuncaPideNiMuestraElIdDelVehiculo() {
+        Automovil auto = autoGuardado("8AJBA3CD1N1234567");
+        motoGuardada("CUADRO-1");
+        String salida = ejecutar("1", "3", "hon", "4", "8AJBA3CD1N1234567", "", "", "", "",
+                "5", "1", "cuadro-1", "n", "6", "0");
+
+        assertFalse(salida.contains("Id del vehículo"), salida);
+        assertFalse(salida.contains("#"), salida);
+        assertFalse(salida.contains("id "), salida);
+        assertTrue(salida.contains("⚠ No existe un vehículo con número de serie 1."), salida);
+        assertTrue(salida.contains("✔ Vehículo modificado: " + auto), salida);
+        assertTrue(salida.contains("Baja cancelada."), salida);
+        assertEquals(2, repositorio.activos.size());
     }
 
     @Test
     void bajaConConfirmacion() {
         Automovil auto = autoGuardado("8AJBA3CD1N1234567");
 
-        String cancelada = ejecutar("5", "1", "quizás", "n", "0");
+        String cancelada = ejecutar("5", "8ajba3cd1n1234567", "quizás", "n", "0");
         assertTrue(cancelada.contains(auto.toString()), cancelada);
         assertTrue(cancelada.contains("¿Confirma la baja? (s/n): "), cancelada);
         assertTrue(cancelada.contains("⚠ Responda s o n."), cancelada);
         assertFalse(cancelada.contains("✔ Vehículo dado de baja."), cancelada);
         assertTrue(repositorio.activos.containsKey(1L));
 
-        String confirmada = ejecutar("5", "1", "s", "0");
+        String confirmada = ejecutar("5", " 8AJBA3CD1N1234567 ", "s", "0");
         assertTrue(confirmada.contains("✔ Vehículo dado de baja."), confirmada);
         assertTrue(repositorio.activos.isEmpty());
     }

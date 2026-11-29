@@ -46,6 +46,23 @@ public class ServicioStock {
     }
 
     /**
+     * Returns the active vehicle with the serial number (VIN or frame number), the identifier
+     * the user knows (S10); the id stays internal. Blanks around it and case are ignored.
+     *
+     * @throws DatoInvalidoException         if the serial number is blank
+     * @throws VehiculoNoEncontradoException if no active vehicle has it
+     */
+    public Vehiculo buscarPorNumeroSerie(String numeroSerie)
+            throws DatoInvalidoException, VehiculoNoEncontradoException {
+        if (numeroSerie == null || numeroSerie.isBlank()) {
+            throw new DatoInvalidoException("numeroSerie", "El número de serie es obligatorio.");
+        }
+        String normalizado = numeroSerie.trim().toUpperCase();
+        return repositorio.buscarPorNumeroSerie(normalizado)
+                .orElseThrow(() -> new VehiculoNoEncontradoException(normalizado));
+    }
+
+    /**
      * Active vehicles whose brand contains the text, ignoring case.
      *
      * @throws DatoInvalidoException if the text is blank
