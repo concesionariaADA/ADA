@@ -14,8 +14,10 @@ import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 
 /**
  * HTTP server of the application, built only on the JDK {@link HttpServer} (D03b).
@@ -37,6 +39,7 @@ import java.util.concurrent.Executors;
  * session endpoints, and the server refuses to start without at least one admin filter.
  * When a {@link RepositorioPanel} is given too, {@code /api/admin} also serves the dashboard,
  * and with a {@link RepositorioCatalogo} it serves the brand, vehicle type and model lists.
+ * With {@link #configurarMenuConsola(LanzadorConsola)} it also opens the console menu.
  */
 public final class ServidorWeb {
 
@@ -58,6 +61,8 @@ public final class ServidorWeb {
     private final RepositorioPanel repositorioPanel;
     private final RepositorioCatalogo repositorioCatalogo;
     private final List<Filter> filtrosAdmin = new ArrayList<>();
+    private LanzadorConsola lanzadorConsola;
+    private Predicate<InetAddress> esDireccionLocal = InetAddress::isLoopbackAddress;
     private HttpServer servidor;
     private ExecutorService ejecutor;
 
@@ -136,6 +141,27 @@ public final class ServidorWeb {
         filtrosAdmin.add(filtro);
     }
 
+    /**
+     * Enables {@code POST /api/admin/consola} (T6, S8), which opens the console menu with
+     * the given launcher. Only requests from a loopback address are accepted. Must be
+     * called before {@link #iniciar()}; without it the path answers 404.
+     */
+    public void configurarMenuConsola(LanzadorConsola lanzador) {
+        configurarMenuConsola(lanzador, InetAddress::isLoopbackAddress);
+    }
+
+    /**
+     * Same as {@link #configurarMenuConsola(LanzadorConsola)} with an explicit check of the
+     * remote address, so tests (which always connect from loopback) can simulate others.
+     */
+    synchronized void configurarMenuConsola(LanzadorConsola lanzador, Predicate<InetAddress> esLocal) {
+        if (servidor != null) {
+            throw new IllegalStateException("The console menu must be configured before starting the server.");
+        }
+        this.lanzadorConsola = Objects.requireNonNull(lanzador);
+        this.esDireccionLocal = Objects.requireNonNull(esLocal);
+    }
+
     /** Binds the port and starts serving requests. */
     public synchronized void iniciar() throws IOException {
         if (servidor != null) {
@@ -183,7 +209,8 @@ public final class ServidorWeb {
     private List<HttpContext> registrarContextosAdmin(HttpServer destino) {
         List<HttpContext> contextos = List.of(
                 destino.createContext(RUTA_ADMIN, new ManejadorAdmin(directorioFrontend)),
-                destino.createContext(RUTA_API_ADMIN, new ManejadorApiAdmin(autenticacion, repositorioPanel, repositorioCatalogo)));
+                destino.createContext(RUTA_API_ADMIN, new ManejadorApiAdmin(autenticacion, repositorioPanel,
+                        repositorioCatalogo, lanzadorConsola, esDireccionLocal)));
         for (HttpContext contexto : contextos) {
             contexto.getFilters().addAll(filtrosAdmin);
         }

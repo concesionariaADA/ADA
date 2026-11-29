@@ -88,6 +88,18 @@ java -cp "target/classes;target/dependency/*" com.ada.empleados.CrearAdministrad
 
 Pide la contraseña dos veces (mínimo 8 caracteres) y la guarda cifrada. La sesión del `/admin` vence tras 30 minutos sin actividad.
 
+### Menú de consola (TFI)
+
+El menú de consola del Trabajo Final Integrador gestiona solo el stock de vehículos: listar, alta, buscar por marca, modificar, baja y resumen por tipo. Usa la misma base del `.env` que la web, así que lo que se carga desde la consola queda en la base que usa el `/admin`. El diagrama de clases y el detalle de los ejes del TFI están en [docs/uml-clases.md](docs/uml-clases.md).
+
+- **Directo desde una terminal** (Windows), con la base levantada y después de compilar (paso 2):
+  ```
+  chcp 65001
+  java -cp "target/classes;target/dependency/*" com.ada.consola.AppConsola
+  ```
+  `chcp 65001` pone la terminal en UTF-8 para que se vean bien los acentos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" com.ada.consola.AppConsola`.
+- **Desde el `/admin`**: en el menú lateral, sección VEHÍCULOS, entrar a **Menú consola** y apretar **Abrir menú de consola**. Abre una ventana de terminal con el menú en la PC donde corre el servidor. Solo funciona desde esa misma PC y en Windows.
+
 ### Pruebas
 
 `mvn test` corre las pruebas de Java. Una de ellas consulta la base de Docker y se omite si la base no está levantada.

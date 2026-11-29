@@ -6,6 +6,7 @@ import com.ada.catalogo.RepositorioCatalogoJdbc;
 import com.ada.empleados.RepositorioCredencialesJdbc;
 import com.ada.panel.RepositorioPanelJdbc;
 import com.ada.servidor.FiltroSesion;
+import com.ada.servidor.LanzadorConsolaWindows;
 import com.ada.servidor.ServidorWeb;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ public final class Main {
         ServidorWeb servidor = new ServidorWeb(
                 ServidorWeb.leerPuertoDelEntorno(), ServidorWeb.FRONTEND_POR_DEFECTO, autenticacion,
                 new RepositorioPanelJdbc(), new RepositorioCatalogoJdbc());
+        servidor.configurarMenuConsola(new LanzadorConsolaWindows());
         servidor.agregarFiltroAdmin(new FiltroSesion(autenticacion));
         servidor.iniciar();
         Runtime.getRuntime().addShutdownHook(new Thread(servidor::detener));
