@@ -13,6 +13,7 @@ import com.ada.persistencia.RepositorioVehiculos;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Business layer of the stock: every stock operation of the console menu goes through here,
@@ -34,6 +35,19 @@ public class ServicioStock {
     /** Every active vehicle, by id. */
     public List<Vehiculo> listarStock() {
         return repositorio.listarTodos();
+    }
+
+    /**
+     * Active vehicles of one type, in the same order as {@link #listarStock()}; feeds the
+     * read-only lists of the {@code /admin} (S11), so the web shows what the console loads.
+     *
+     * @throws NullPointerException if the type is null
+     */
+    public List<Vehiculo> listarPorTipo(TipoVehiculo tipo) {
+        Objects.requireNonNull(tipo, "tipo");
+        return repositorio.listarTodos().stream()
+                .filter(vehiculo -> vehiculo.getTipo() == tipo)
+                .toList();
     }
 
     /**

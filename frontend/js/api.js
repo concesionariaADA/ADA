@@ -90,6 +90,16 @@
     return obtenerJsonAdmin("/api/admin/modelos");
   }
 
+  // GET /api/admin/vehiculos?tipo=AUTOMOVIL|CAMIONETA|MOTOCICLETA -> active vehicles of the
+  // type: [{"numeroSerie": "...", "marca": "...", "modelo": "...", "anio": n,
+  // "color": "...", "condicion": "Nueva", "kilometraje": n, "precio": n,
+  // "estado": "Disponible", "transmision": "Mecánica", ...type fields}], where the type
+  // fields are carroceria (automóvil), cabina and traccion (camioneta) or estilo and
+  // cilindrada (motocicleta). Enum values come as their descriptions ("Sedán", "4x4").
+  function vehiculos(tipo) {
+    return obtenerJsonAdmin("/api/admin/vehiculos?tipo=" + encodeURIComponent(tipo));
+  }
+
   // POST /api/admin/consola -> {ok, status, error}. Opens the TFI console menu in a
   // terminal window of the server PC. error is the backend message ("error" field)
   // or null. A 401 redirects to the login page like the other admin calls.
@@ -127,6 +137,7 @@
     marcas: marcas,
     tiposVehiculo: tiposVehiculo,
     modelos: modelos,
+    vehiculos: vehiculos,
     abrirMenuConsola: abrirMenuConsola
   });
 })();

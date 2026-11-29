@@ -299,6 +299,24 @@ class ServicioStockTest {
     }
 
     @Test
+    void listarPorTipoDevuelveSoloLosActivosDelTipoEnOrden() throws Exception {
+        Vehiculo primero = servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo moto = servicio.registrar(moto("CUADRO-1"));
+        Vehiculo segundo = servicio.registrar(auto("8AJBA3CD1N7654321"));
+
+        assertEquals(List.of(primero, segundo), servicio.listarPorTipo(TipoVehiculo.AUTOMOVIL));
+        assertEquals(List.of(moto), servicio.listarPorTipo(TipoVehiculo.MOTOCICLETA));
+        assertTrue(servicio.listarPorTipo(TipoVehiculo.CAMIONETA).isEmpty());
+
+        // A deleted vehicle is not listed any more.
+        servicio.darDeBaja(moto.getId());
+        assertTrue(servicio.listarPorTipo(TipoVehiculo.MOTOCICLETA).isEmpty());
+        assertEquals(List.of(primero, segundo), servicio.listarPorTipo(TipoVehiculo.AUTOMOVIL));
+        assertThrows(NullPointerException.class, () -> servicio.listarPorTipo(null));
+        assertEquals(3, repositorio.guardados);
+    }
+
+    @Test
     void crearModeloExigeNombre() throws Exception {
         assertEquals(99, servicio.crearModelo(1, TipoVehiculo.MOTOCICLETA, "  CG 150  "));
         assertEquals(List.of("1/MOTOCICLETA/CG 150"), catalogo.creados);

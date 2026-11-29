@@ -3,6 +3,7 @@ package com.ada.servidor;
 import com.ada.autenticacion.ServicioAutenticacion;
 import com.ada.catalogo.RepositorioCatalogo;
 import com.ada.panel.RepositorioPanel;
+import com.ada.servicio.ServicioStock;
 import com.sun.net.httpserver.Filter;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpServer;
@@ -39,6 +40,7 @@ import java.util.function.Predicate;
  * session endpoints, and the server refuses to start without at least one admin filter.
  * When a {@link RepositorioPanel} is given too, {@code /api/admin} also serves the dashboard,
  * and with a {@link RepositorioCatalogo} it serves the brand, vehicle type and model lists.
+ * With a {@link ServicioStock} it serves the read-only vehicle lists by type (S11).
  * With {@link #configurarMenuConsola(LanzadorConsola)} it also opens the console menu.
  */
 public final class ServidorWeb {
@@ -60,6 +62,7 @@ public final class ServidorWeb {
     private final ServicioAutenticacion autenticacion;
     private final RepositorioPanel repositorioPanel;
     private final RepositorioCatalogo repositorioCatalogo;
+    private final ServicioStock servicioStock;
     private final List<Filter> filtrosAdmin = new ArrayList<>();
     private LanzadorConsola lanzadorConsola;
     private Predicate<InetAddress> esDireccionLocal = InetAddress::isLoopbackAddress;
@@ -121,11 +124,31 @@ public final class ServidorWeb {
      */
     public ServidorWeb(int puerto, Path directorioFrontend, ServicioAutenticacion autenticacion,
                        RepositorioPanel repositorioPanel, RepositorioCatalogo repositorioCatalogo) {
+        this(puerto, directorioFrontend, autenticacion, repositorioPanel, repositorioCatalogo, null);
+    }
+
+    /**
+     * Server with the admin login endpoints, the dashboard, the catalog lists and the
+     * read-only vehicle lists by type ({@code GET /api/admin/vehiculos?tipo=...}, S11), all
+     * protected by the admin filters. The vehicle lists come from the same business layer as
+     * the console menu, so the web shows what the console loads.
+     *
+     * @param puerto             port to listen on; {@code 0} picks a free port
+     * @param directorioFrontend base directory of the frontend files
+     * @param autenticacion      admin login service, or null for no login endpoints
+     * @param repositorioPanel   dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * @param servicioStock      stock business layer, or null for no vehicle endpoint (404)
+     */
+    public ServidorWeb(int puerto, Path directorioFrontend, ServicioAutenticacion autenticacion,
+                       RepositorioPanel repositorioPanel, RepositorioCatalogo repositorioCatalogo,
+                       ServicioStock servicioStock) {
         this.puerto = puerto;
         this.directorioFrontend = directorioFrontend.toAbsolutePath().normalize();
         this.autenticacion = autenticacion;
         this.repositorioPanel = repositorioPanel;
         this.repositorioCatalogo = repositorioCatalogo;
+        this.servicioStock = servicioStock;
     }
 
     /**
@@ -210,7 +233,7 @@ public final class ServidorWeb {
         List<HttpContext> contextos = List.of(
                 destino.createContext(RUTA_ADMIN, new ManejadorAdmin(directorioFrontend)),
                 destino.createContext(RUTA_API_ADMIN, new ManejadorApiAdmin(autenticacion, repositorioPanel,
-                        repositorioCatalogo, lanzadorConsola, esDireccionLocal)));
+                        repositorioCatalogo, lanzadorConsola, esDireccionLocal, servicioStock)));
         for (HttpContext contexto : contextos) {
             contexto.getFilters().addAll(filtrosAdmin);
         }

@@ -25,9 +25,35 @@
     </nav>
     <h1 class="h4 titulo-seccion mb-4">Automóviles</h1>
 
+    <div id="vehiculos-error" class="alert alert-danger d-none" role="alert"></div>
+
     <div class="card">
       <div class="card-body p-4">
-        <p class="mb-0">Próximamente: listado y formulario de automóviles.</p>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <p class="mb-0 text-muted">Unidades activas en stock (solo lectura).</p>
+          <p id="vehiculos-total" class="mb-0 text-muted" aria-live="polite">Cargando…</p>
+        </div>
+
+        <div class="table-responsive">
+          <table id="vehiculos-tabla" class="table table-sm table-hover align-middle mb-0" data-tipo="AUTOMOVIL">
+            <thead>
+              <tr>
+                <th scope="col">Número de serie</th>
+                <th scope="col">Marca</th>
+                <th scope="col">Modelo</th>
+                <th scope="col">Año</th>
+                <th scope="col">Color</th>
+                <th scope="col">Condición</th>
+                <th scope="col" class="text-end">Km</th>
+                <th scope="col" class="text-end">Precio</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Transmisión</th>
+                <th scope="col">Carrocería</th>
+              </tr>
+            </thead>
+            <tbody id="vehiculos-filas"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </main>
@@ -35,5 +61,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/menu-admin.js"></script>
+  <script src="/js/vehiculos-admin.js"></script>
 </body>
 </html>
