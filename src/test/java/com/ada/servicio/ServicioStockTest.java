@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -204,6 +205,23 @@ class ServicioStockTest {
         otro.setNumeroSerie("8AJBA3CD1N1234567");
         assertThrows(VehiculoDuplicadoException.class, () -> servicio.modificar(otro));
         assertEquals(2, repositorio.guardados);
+    }
+
+    @Test
+    void verificarNumeroSerieDisponibleIgnoraMayusculasYExcluyeElPropioRn01() throws Exception {
+        Vehiculo auto = servicio.registrar(auto("8AJBA3CD1N1234567"));
+        VehiculoDuplicadoException e = assertThrows(VehiculoDuplicadoException.class,
+                () -> servicio.verificarNumeroSerieDisponible(" 8ajba3cd1n1234567 ", null));
+        assertEquals("Ya existe un vehículo con número de serie 8AJBA3CD1N1234567.", e.getMessage());
+        assertEquals("8AJBA3CD1N1234567", e.getNumeroSerie());
+        assertDoesNotThrow(() -> servicio.verificarNumeroSerieDisponible("8ajba3cd1n1234567", auto.getId()));
+        assertDoesNotThrow(() -> servicio.verificarNumeroSerieDisponible("8AJBA3CD1N7654321", null));
+
+        // A deleted vehicle keeps its serial number taken (RN01).
+        servicio.darDeBaja(auto.getId());
+        assertThrows(VehiculoDuplicadoException.class,
+                () -> servicio.verificarNumeroSerieDisponible("8AJBA3CD1N1234567", null));
+        assertEquals(1, repositorio.guardados);
     }
 
     @Test

@@ -26,16 +26,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Interactive console menu of the vehicle stock (TFI axis 8): list, register, search, modify,
  * delete and summarize the stock.
  *
  * <p>Presentation layer only ("Diseño vs. Negocio"): it reads and converts the input with the
- * wrapper classes, re-asking until each value has the right format, and prints the results.
- * Every business rule lives in {@link ServicioStock} and {@link Vehiculo#validar()}; their
- * {@link ExcepcionNegocio} messages are shown with the {@code "⚠ "} prefix and a
- * {@link PersistenciaException} is reported as a database error. In both cases the menu goes on.
+ * wrapper classes and prints the results. Each value is checked as soon as it is typed: first
+ * its format here (numeric fields accept digits only), then its business rule through the
+ * per-field methods of {@link Vehiculo} and its subclasses and
+ * {@link ServicioStock#verificarNumeroSerieDisponible}. An invalid value shows its
+ * {@code "⚠ "} message and only that value is asked again, keeping everything already typed.
+ * {@link ServicioStock} still checks the whole vehicle when saving; an {@link ExcepcionNegocio}
+ * there is shown with the same prefix and a {@link PersistenciaException} is reported as a
+ * database error. In both cases the menu goes on.
+ *
+ * <p>In the registration (alta) the required data is marked with an asterisk; in the
+ * modification an empty Enter keeps the current value, so nothing is marked.
  *
  * <p>Input and output are injected, so the menu runs the same on a real terminal and in tests.
  * The end of the input (EOF) ends the menu without an exception.
@@ -46,6 +55,25 @@ public class MenuConsola {
     private static final int MAXIMO_LISTADO = 20;
 
     private static final String AVISO = "⚠ ";
+    /** Mark of a required datum in the alta prompts. */
+    private static final String OBLIGATORIO = "*";
+
+    private static final String DATO_OBLIGATORIO = "El dato es obligatorio.";
+    private static final String ENTERO_INVALIDO =
+            "Ingrese un número entero. Use solo dígitos, sin letras, signos ni espacios.";
+    private static final String IMPORTE_INVALIDO = "Ingrese un importe numérico: solo dígitos y hasta 2 "
+            + "decimales con punto o coma, sin letras, signos ni espacios, por ejemplo 15000000.50.";
+    private static final String NUMERO_NEGATIVO = "No se admiten números negativos.";
+    private static final String NUMERO_GRANDE = "El número es demasiado grande.";
+    private static final String DECIMALES_DE_MAS = "El precio admite como máximo 2 decimales.";
+
+    /** Only ASCII digits ({@code \d} without UNICODE_CHARACTER_CLASS). */
+    private static final Pattern DIGITOS = Pattern.compile("\\d+");
+    /** Digits with an optional decimal part after a point or a comma. */
+    private static final Pattern IMPORTE = Pattern.compile("(\\d+)(?:[.,](\\d+))?");
+    /** A number with a minus sign, reported as negative instead of as a bad format. */
+    private static final Pattern NEGATIVO = Pattern.compile("-\\d+(?:[.,]\\d+)?");
+    private static final int MAXIMO_DECIMALES = 2;
     private static final String MENU_PRINCIPAL = String.join(System.lineSeparator(),
             "=== ADA - Concesionaria ===",
             "1. Listar stock",
@@ -68,6 +96,27 @@ public class MenuConsola {
         FinDeEntrada() {
             super(null, null, false, false);
         }
+    }
+
+    /** A typed value with the wrong format; its message is shown and the value is asked again. */
+    private static final class FormatoInvalido extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        FormatoInvalido(String mensaje) {
+            super(mensaje, null, false, false);
+        }
+    }
+
+    /** Converts a typed line into a value, or reports why it has the wrong format. */
+    @FunctionalInterface
+    private interface Conversor<T> {
+        T convertir(String texto) throws FormatoInvalido;
+    }
+
+    /** Business rule a converted value must meet; it is delegated to the business layers. */
+    @FunctionalInterface
+    private interface Regla<T> {
+        void validar(T valor) throws ExcepcionNegocio;
     }
 
     /**
@@ -143,9 +192,13 @@ public class MenuConsola {
         imprimirVehiculos(servicio.listarStock(), "No hay vehículos en stock.");
     }
 
-    /** 2. Asks for every datum of a new vehicle and registers it as available. */
+    /**
+     * 2. Asks for every datum of a new vehicle and registers it as available. Each datum is
+     * checked as soon as it is typed and re-asked until it is valid.
+     */
     private void altaVehiculo() throws ExcepcionNegocio {
-        TipoVehiculo tipo = elegir("Tipo de vehículo", TipoVehiculo.class, null);
+        salida.println("(" + OBLIGATORIO + ") Dato obligatorio");
+        TipoVehiculo tipo = elegir(obligatorio("Tipo de vehículo"), TipoVehiculo.class, null);
         ElementoCatalogo marca = elegirMarca(tipo);
         ElementoCatalogo modelo = elegirModelo(marca, tipo);
 
@@ -153,17 +206,28 @@ public class MenuConsola {
         vehiculo.setMarca(marca.getNombre());
         vehiculo.setModeloId(modelo.getId());
         vehiculo.setModelo(modelo.getNombre());
-        vehiculo.setNumeroSerie(leerTexto(tipo == TipoVehiculo.MOTOCICLETA
-                ? "Número de cuadro: "
-                : "Número de chasis (VIN, 17 caracteres): "));
-        vehiculo.setAnio(leerEntero("Año: ", null));
-        vehiculo.setColor(leerTexto("Color: "));
-        Condicion condicion = elegir("Condición", Condicion.class, null);
+        String preguntaSerie = tipo == TipoVehiculo.MOTOCICLETA
+                ? "Número de cuadro"
+                : "Número de chasis (VIN, 17 caracteres)";
+        vehiculo.setNumeroSerie(leerDato(pregunta(obligatorio(preguntaSerie)), null, MenuConsola::comoTexto,
+                serie -> {
+                    vehiculo.validarNumeroSerie(serie);
+                    servicio.verificarNumeroSerieDisponible(serie, null);
+                }));
+        vehiculo.setAnio(leerDato(pregunta(obligatorio("Año")), null, MenuConsola::aEnteroNoNegativo,
+                Vehiculo::validarAnio));
+        vehiculo.setColor(leerDato(pregunta(obligatorio("Color")), null, MenuConsola::comoTexto,
+                Vehiculo::validarColor));
+        Condicion condicion = elegir(obligatorio("Condición"), Condicion.class, null);
         vehiculo.setCondicion(condicion);
         // A new unit has 0 km (RN17), so the mileage is only asked for used units.
-        vehiculo.setKilometraje(condicion == Condicion.NUEVA ? Integer.valueOf(0) : leerEntero("Kilometraje: ", null));
-        vehiculo.setPrecio(leerImporte("Precio: ", null));
-        vehiculo.setTransmision(elegir("Transmisión", Transmision.class, null));
+        vehiculo.setKilometraje(condicion == Condicion.NUEVA
+                ? Integer.valueOf(0)
+                : leerDato(pregunta(obligatorio("Kilometraje")), null, MenuConsola::aEnteroNoNegativo,
+                        km -> Vehiculo.validarKilometraje(condicion, km)));
+        vehiculo.setPrecio(leerDato(pregunta(obligatorio("Precio")), null, MenuConsola::aImporte,
+                Vehiculo::validarPrecio));
+        vehiculo.setTransmision(elegir(obligatorio("Transmisión"), Transmision.class, null));
         cargarDatosPropios(vehiculo);
         vehiculo.setEstado(EstadoUnidad.DISPONIBLE);
 
@@ -177,15 +241,21 @@ public class MenuConsola {
         imprimirVehiculos(servicio.buscarPorMarca(texto), "No se encontraron vehículos.");
     }
 
-    /** 4. Changes price, color, mileage and state of a vehicle; an empty Enter keeps each value. */
+    /**
+     * 4. Changes price, color, mileage and state of a vehicle; an empty Enter keeps each value
+     * and an invalid one is asked again right away.
+     */
     private void modificarVehiculo() throws ExcepcionNegocio {
-        Vehiculo vehiculo = servicio.buscarPorId(leerLong("Id del vehículo: "));
+        Vehiculo vehiculo = servicio.buscarPorId(leerId());
         salida.println(vehiculo);
         salida.println("Presione Enter para conservar el valor actual.");
-        vehiculo.setPrecio(leerImporte("Precio [" + mostrar(vehiculo.getPrecio()) + "]: ", vehiculo.getPrecio()));
-        vehiculo.setColor(leerTextoOpcional("Color [" + vehiculo.getColor() + "]: ", vehiculo.getColor()));
-        vehiculo.setKilometraje(leerEntero("Kilometraje [" + vehiculo.getKilometraje() + "]: ",
-                vehiculo.getKilometraje()));
+        vehiculo.setPrecio(leerDato("Precio [" + mostrar(vehiculo.getPrecio()) + "]: ", vehiculo.getPrecio(),
+                MenuConsola::aImporte, Vehiculo::validarPrecio));
+        vehiculo.setColor(leerDato("Color [" + vehiculo.getColor() + "]: ", vehiculo.getColor(),
+                MenuConsola::comoTexto, Vehiculo::validarColor));
+        vehiculo.setKilometraje(leerDato("Kilometraje [" + vehiculo.getKilometraje() + "]: ",
+                vehiculo.getKilometraje(), MenuConsola::aEnteroNoNegativo,
+                km -> Vehiculo.validarKilometraje(vehiculo.getCondicion(), km)));
         vehiculo.setEstado(elegir("Estado", EstadoUnidad.class, vehiculo.getEstado()));
 
         Vehiculo modificado = servicio.modificar(vehiculo);
@@ -194,7 +264,7 @@ public class MenuConsola {
 
     /** 5. Shows the vehicle and deletes it after an explicit "s". */
     private void bajaVehiculo() throws ExcepcionNegocio {
-        Vehiculo vehiculo = servicio.buscarPorId(leerLong("Id del vehículo: "));
+        Vehiculo vehiculo = servicio.buscarPorId(leerId());
         salida.println(vehiculo);
         while (true) {
             String respuesta = leerLinea("¿Confirma la baja? (s/n): ").toLowerCase(Locale.ROOT);
@@ -237,13 +307,14 @@ public class MenuConsola {
     /** Asks for the data of the concrete type: body style; cab and drive; style and engine size. */
     private void cargarDatosPropios(Vehiculo vehiculo) {
         if (vehiculo instanceof Automovil automovil) {
-            automovil.setCarroceria(elegir("Carrocería", TipoCarroceria.class, null));
+            automovil.setCarroceria(elegir(obligatorio("Carrocería"), TipoCarroceria.class, null));
         } else if (vehiculo instanceof Camioneta camioneta) {
-            camioneta.setCabina(elegir("Cabina", TipoCabina.class, null));
-            camioneta.setTraccion(elegir("Tracción", Traccion.class, null));
+            camioneta.setCabina(elegir(obligatorio("Cabina"), TipoCabina.class, null));
+            camioneta.setTraccion(elegir(obligatorio("Tracción"), Traccion.class, null));
         } else if (vehiculo instanceof Motocicleta motocicleta) {
-            motocicleta.setEstilo(elegir("Estilo", EstiloMotocicleta.class, null));
-            motocicleta.setCilindrada(leerEntero("Cilindrada (cc): ", null));
+            motocicleta.setEstilo(elegir(obligatorio("Estilo"), EstiloMotocicleta.class, null));
+            motocicleta.setCilindrada(leerDato(pregunta(obligatorio("Cilindrada (cc)")), null,
+                    MenuConsola::aEnteroNoNegativo, Motocicleta::validarCilindrada));
         }
     }
 
@@ -253,7 +324,7 @@ public class MenuConsola {
      */
     private ElementoCatalogo elegirMarca(TipoVehiculo tipo) {
         while (true) {
-            String texto = leerTexto("Marca (escriba parte del nombre): ");
+            String texto = leerTexto(pregunta(obligatorio("Marca (escriba parte del nombre)")));
             List<ElementoCatalogo> marcas = servicio.buscarMarcas(tipo, texto);
             if (marcas.isEmpty()) {
                 salida.println(AVISO + "No se encontraron marcas con ese texto.");
@@ -264,7 +335,7 @@ public class MenuConsola {
                 salida.println("Se muestran " + MAXIMO_LISTADO + " de " + marcas.size()
                         + " marcas; elija 0 para buscar con un texto más preciso.");
             }
-            int eleccion = elegirDeLista("Marca", mostradas, "Buscar otra marca", null);
+            int eleccion = elegirDeLista(obligatorio("Marca"), mostradas, "Buscar otra marca", null);
             if (eleccion > 0) {
                 return mostradas.get(eleccion - 1);
             }
@@ -299,7 +370,7 @@ public class MenuConsola {
                     continue;
                 }
             }
-            int eleccion = elegirDeLista("Modelo", candidatos, "Cargar un modelo nuevo",
+            int eleccion = elegirDeLista(obligatorio("Modelo"), candidatos, "Cargar un modelo nuevo",
                     filtrar ? "Filtrar con otro texto" : null);
             if (eleccion == 0) {
                 return cargarModeloNuevo(marca, tipo);
@@ -312,7 +383,7 @@ public class MenuConsola {
 
     /** Asks for the name of a new model and creates it in the catalog. */
     private ElementoCatalogo cargarModeloNuevo(ElementoCatalogo marca, TipoVehiculo tipo) throws ExcepcionNegocio {
-        String nombre = leerTexto("Nombre del modelo nuevo: ");
+        String nombre = leerTexto(pregunta(obligatorio("Nombre del modelo nuevo")));
         int id = servicio.crearModelo(marca.getId(), tipo, nombre);
         salida.println("✔ Modelo cargado: " + marca.getNombre() + " " + nombre);
         return new ElementoCatalogo(id, nombre);
@@ -380,53 +451,33 @@ public class MenuConsola {
     }
 
     /**
-     * Asks for an integer until the input is one.
+     * Asks for one datum until it is valid: the line is converted, then checked with its
+     * business rule. On a wrong format or a broken rule the message is shown and the same
+     * datum is asked again; nothing typed before is lost.
      *
-     * @param actual value kept on an empty Enter, or null when the value is required
+     * @param actual    value kept on an empty Enter, or null when the value is required
+     * @param conversor format check and conversion of the typed line
+     * @param regla     business rule of the datum, delegated to the business layers
      */
-    private Integer leerEntero(String pregunta, Integer actual) {
-        while (true) {
-            String linea = leerLinea(pregunta);
-            if (actual != null && linea.isEmpty()) {
-                return actual;
-            }
-            Integer numero = aEntero(linea);
-            if (numero != null) {
-                return numero;
-            }
-            salida.println(AVISO + "Ingrese un número entero.");
-        }
-    }
-
-    /** Asks for an id until the input is an integer. */
-    private Long leerLong(String pregunta) {
-        while (true) {
-            try {
-                return Long.valueOf(leerLinea(pregunta));
-            } catch (NumberFormatException e) {
-                salida.println(AVISO + "Ingrese un número entero.");
-            }
-        }
-    }
-
-    /**
-     * Asks for an amount until the input is a decimal number; a comma is accepted as the
-     * decimal separator.
-     *
-     * @param actual value kept on an empty Enter, or null when the value is required
-     */
-    private BigDecimal leerImporte(String pregunta, BigDecimal actual) {
+    private <T> T leerDato(String pregunta, T actual, Conversor<T> conversor, Regla<T> regla) {
         while (true) {
             String linea = leerLinea(pregunta);
             if (actual != null && linea.isEmpty()) {
                 return actual;
             }
             try {
-                return new BigDecimal(linea.replace(',', '.'));
-            } catch (NumberFormatException e) {
-                salida.println(AVISO + "Ingrese un importe numérico, por ejemplo 15000000.50.");
+                T valor = conversor.convertir(linea);
+                regla.validar(valor);
+                return valor;
+            } catch (FormatoInvalido | ExcepcionNegocio e) {
+                salida.println(AVISO + e.getMessage());
             }
         }
+    }
+
+    /** Asks for a vehicle id: a positive integer with digits only. */
+    private Long leerId() {
+        return leerDato("Id del vehículo: ", null, MenuConsola::aLargoNoNegativo, id -> { });
     }
 
     /** Asks for a text until it is not empty. */
@@ -436,14 +487,18 @@ public class MenuConsola {
             if (!linea.isEmpty()) {
                 return linea;
             }
-            salida.println(AVISO + "El dato es obligatorio.");
+            salida.println(AVISO + DATO_OBLIGATORIO);
         }
     }
 
-    /** Asks for a text; an empty Enter keeps the current value. */
-    private String leerTextoOpcional(String pregunta, String actual) {
-        String linea = leerLinea(pregunta);
-        return linea.isEmpty() ? actual : linea;
+    /** Label of a required datum: the text followed by the asterisk, e.g. "Color*". */
+    private static String obligatorio(String texto) {
+        return texto + OBLIGATORIO;
+    }
+
+    /** Question of a typed datum, e.g. "Color*: ". */
+    private static String pregunta(String etiqueta) {
+        return etiqueta + ": ";
     }
 
     /**
@@ -460,13 +515,88 @@ public class MenuConsola {
         return entrada.nextLine().trim();
     }
 
-    /** Converts the text with {@link Integer#valueOf(String)}; null when it is not an integer. */
+    /**
+     * Converts a menu or list option with {@link Integer#valueOf(String)}; null when it is not
+     * made of digits only or does not fit in an Integer.
+     */
     private static Integer aEntero(String texto) {
+        if (!DIGITOS.matcher(texto).matches()) {
+            return null;
+        }
         try {
             return Integer.valueOf(texto);
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** A typed text as is; its rule decides whether an empty one is accepted. */
+    private static String comoTexto(String texto) {
+        return texto;
+    }
+
+    /**
+     * Converts digits only into an Integer with {@link Integer#valueOf(String)}.
+     *
+     * @throws FormatoInvalido if it is empty, negative, has other characters or is too large
+     */
+    private static Integer aEnteroNoNegativo(String texto) throws FormatoInvalido {
+        comprobarDigitos(texto);
+        try {
+            return Integer.valueOf(texto);
+        } catch (NumberFormatException e) {
+            throw new FormatoInvalido(NUMERO_GRANDE);
+        }
+    }
+
+    /**
+     * Converts digits only into a Long with {@link Long#valueOf(String)}.
+     *
+     * @throws FormatoInvalido if it is empty, negative, has other characters or is too large
+     */
+    private static Long aLargoNoNegativo(String texto) throws FormatoInvalido {
+        comprobarDigitos(texto);
+        try {
+            return Long.valueOf(texto);
+        } catch (NumberFormatException e) {
+            throw new FormatoInvalido(NUMERO_GRANDE);
+        }
+    }
+
+    /** Requires a non-empty text made of digits only. */
+    private static void comprobarDigitos(String texto) throws FormatoInvalido {
+        if (texto.isEmpty()) {
+            throw new FormatoInvalido(DATO_OBLIGATORIO);
+        }
+        if (NEGATIVO.matcher(texto).matches()) {
+            throw new FormatoInvalido(NUMERO_NEGATIVO);
+        }
+        if (!DIGITOS.matcher(texto).matches()) {
+            throw new FormatoInvalido(ENTERO_INVALIDO);
+        }
+    }
+
+    /**
+     * Converts an amount with {@code new BigDecimal}: digits with up to two decimals after a
+     * point or a comma.
+     *
+     * @throws FormatoInvalido if it is empty, negative, has other characters or more decimals
+     */
+    private static BigDecimal aImporte(String texto) throws FormatoInvalido {
+        if (texto.isEmpty()) {
+            throw new FormatoInvalido(DATO_OBLIGATORIO);
+        }
+        if (NEGATIVO.matcher(texto).matches()) {
+            throw new FormatoInvalido(NUMERO_NEGATIVO);
+        }
+        Matcher partes = IMPORTE.matcher(texto);
+        if (!partes.matches()) {
+            throw new FormatoInvalido(IMPORTE_INVALIDO);
+        }
+        if (partes.group(2) != null && partes.group(2).length() > MAXIMO_DECIMALES) {
+            throw new FormatoInvalido(DECIMALES_DE_MAS);
+        }
+        return new BigDecimal(texto.replace(',', '.'));
     }
 
     /** Prints the vehicles one per line, or the message when there are none. */

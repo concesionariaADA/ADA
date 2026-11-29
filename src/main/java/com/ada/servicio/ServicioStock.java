@@ -70,9 +70,7 @@ public class ServicioStock {
         }
         normalizar(vehiculo);
         vehiculo.validar();
-        if (repositorio.existeNumeroSerie(vehiculo.getNumeroSerie(), null)) {
-            throw new VehiculoDuplicadoException(vehiculo.getNumeroSerie());
-        }
+        verificarNumeroSerieDisponible(vehiculo.getNumeroSerie(), null);
         return repositorio.guardar(vehiculo);
     }
 
@@ -86,10 +84,30 @@ public class ServicioStock {
         buscarPorId(vehiculo.getId());
         normalizar(vehiculo);
         vehiculo.validar();
-        if (repositorio.existeNumeroSerie(vehiculo.getNumeroSerie(), vehiculo.getId())) {
-            throw new VehiculoDuplicadoException(vehiculo.getNumeroSerie());
-        }
+        verificarNumeroSerieDisponible(vehiculo.getNumeroSerie(), vehiculo.getId());
         return repositorio.guardar(vehiculo);
+    }
+
+    /**
+     * Checks that no other vehicle, active or deleted, has the serial number (RN01), so the
+     * console can reject a repeated one as soon as it is typed. Blanks around it and case are
+     * ignored. A blank serial number is not checked here: {@link Vehiculo#validarNumeroSerie}
+     * reports it.
+     *
+     * @param numeroSerie serial number to check
+     * @param excluirId   id of the vehicle being modified, whose own serial number is allowed;
+     *                    null for a new vehicle
+     * @throws VehiculoDuplicadoException if another vehicle already has it
+     */
+    public void verificarNumeroSerieDisponible(String numeroSerie, Long excluirId)
+            throws VehiculoDuplicadoException {
+        if (numeroSerie == null || numeroSerie.isBlank()) {
+            return;
+        }
+        String normalizado = numeroSerie.trim().toUpperCase();
+        if (repositorio.existeNumeroSerie(normalizado, excluirId)) {
+            throw new VehiculoDuplicadoException(normalizado);
+        }
     }
 
     /**

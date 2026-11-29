@@ -28,6 +28,15 @@ public class Motocicleta extends Vehiculo {
         if (estilo == null) {
             throw new DatoInvalidoException("estilo", "El estilo es obligatorio.");
         }
+        validarCilindrada(cilindrada);
+    }
+
+    /**
+     * Checks the engine size: a positive integer (RN22).
+     *
+     * @throws DatoInvalidoException if it is missing or not positive
+     */
+    public static void validarCilindrada(Integer cilindrada) throws DatoInvalidoException {
         if (cilindrada == null || cilindrada <= 0) {
             throw new DatoInvalidoException("cilindrada", "La cilindrada debe ser un entero positivo.");
         }
