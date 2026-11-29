@@ -100,6 +100,13 @@
     return obtenerJsonAdmin("/api/admin/vehiculos?tipo=" + encodeURIComponent(tipo));
   }
 
+  // GET /api/admin/condiciones -> [{"codigo": "NUEVA", "descripcion": "Nueva",
+  // "reglaKilometraje": "0 km", "vehiculos": n}, ...], one per unit condition (S12),
+  // where vehiculos counts the active vehicles with that condition.
+  function condiciones() {
+    return obtenerJsonAdmin("/api/admin/condiciones");
+  }
+
   // POST /api/admin/consola -> {ok, status, error}. Opens the TFI console menu in a
   // terminal window of the server PC. error is the backend message ("error" field)
   // or null. A 401 redirects to the login page like the other admin calls.
@@ -138,6 +145,7 @@
     tiposVehiculo: tiposVehiculo,
     modelos: modelos,
     vehiculos: vehiculos,
+    condiciones: condiciones,
     abrirMenuConsola: abrirMenuConsola
   });
 })();

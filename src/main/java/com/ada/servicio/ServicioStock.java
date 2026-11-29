@@ -1,5 +1,6 @@
 package com.ada.servicio;
 
+import com.ada.dominio.Condicion;
 import com.ada.dominio.DatoInvalidoException;
 import com.ada.dominio.ExcepcionNegocio;
 import com.ada.dominio.TipoVehiculo;
@@ -160,6 +161,21 @@ public class ServicioStock {
         }
         for (Vehiculo vehiculo : repositorio.listarTodos()) {
             conteo.merge(vehiculo.getTipo(), 1L, Long::sum);
+        }
+        return conteo;
+    }
+
+    /**
+     * Number of active vehicles per condition, with every condition present (0 when none), in
+     * condition order; feeds the "Tipos de condición" page of the {@code /admin} (S12).
+     */
+    public Map<Condicion, Long> contarPorCondicion() {
+        Map<Condicion, Long> conteo = new EnumMap<>(Condicion.class);
+        for (Condicion condicion : Condicion.values()) {
+            conteo.put(condicion, 0L);
+        }
+        for (Vehiculo vehiculo : repositorio.listarTodos()) {
+            conteo.merge(vehiculo.getCondicion(), 1L, Long::sum);
         }
         return conteo;
     }

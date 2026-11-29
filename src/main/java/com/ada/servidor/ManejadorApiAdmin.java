@@ -7,6 +7,7 @@ import com.ada.catalogo.RepositorioCatalogo;
 import com.ada.catalogo.TipoVehiculo;
 import com.ada.dominio.Automovil;
 import com.ada.dominio.Camioneta;
+import com.ada.dominio.Condicion;
 import com.ada.dominio.Descriptible;
 import com.ada.dominio.Motocicleta;
 import com.ada.dominio.Vehiculo;
@@ -59,6 +60,10 @@ import java.util.function.Predicate;
  *       a JSON array with the fields of every vehicle plus those of its type, enums as their
  *       descriptions and never the internal id; 400 with an {@code error} message when the type
  *       is missing or invalid, 500 {@code {"ok":false}} on a database error.</li>
+ *   <li>{@code GET /api/admin/condiciones} — read-only list of the unit conditions (S12), only
+ *       when a {@link ServicioStock} is given: a JSON array with codigo, descripcion,
+ *       reglaKilometraje and the number of active vehicles of each one; 500
+ *       {@code {"ok":false}} on a database error.</li>
  * </ul>
  * Any other path answers 404 JSON. Without a {@link ServicioAutenticacion} every path
  * answers 404. Passwords are never logged.
@@ -74,6 +79,7 @@ final class ManejadorApiAdmin implements HttpHandler {
     static final String RUTA_MODELOS = "/api/admin/modelos";
     static final String RUTA_CONSOLA = "/api/admin/consola";
     static final String RUTA_VEHICULOS = "/api/admin/vehiculos";
+    static final String RUTA_CONDICIONES = "/api/admin/condiciones";
 
     static final String ERROR_CONSOLA_REMOTA = "El menú de consola solo se abre desde la PC del servidor.";
     static final String ERROR_CONSOLA_SISTEMA = "El menú de consola solo se abre en Windows.";
@@ -178,6 +184,8 @@ final class ManejadorApiAdmin implements HttpHandler {
                 abrirConsola(intercambio);
             } else if (RUTA_VEHICULOS.equals(ruta) && servicioStock != null) {
                 consultarVehiculos(intercambio);
+            } else if (RUTA_CONDICIONES.equals(ruta) && servicioStock != null) {
+                consultarCondiciones(intercambio);
             } else {
                 noEncontrado(intercambio);
             }
@@ -342,6 +350,48 @@ final class ManejadorApiAdmin implements HttpHandler {
             return;
         }
         Respuestas.enviarJson(intercambio, 200, json);
+    }
+
+    /**
+     * Lists the unit conditions with their mileage rule and how many active vehicles have each
+     * one, through the same business layer as the console menu (S12). The session was already
+     * checked by the admin filter.
+     */
+    private void consultarCondiciones(HttpExchange intercambio) throws IOException {
+        if (!soloMetodo(intercambio, "GET")) {
+            return;
+        }
+        String json;
+        try {
+            json = jsonCondiciones(servicioStock.contarPorCondicion());
+        } catch (PersistenciaException | IllegalStateException e) {
+            System.err.println("Admin conditions: " + e.getMessage());
+            Respuestas.enviarJson(intercambio, 500, RECHAZO);
+            return;
+        }
+        Respuestas.enviarJson(intercambio, 200, json);
+    }
+
+    /** Renders the conditions, in enum order, with their mileage rule (RN17) and vehicle count. */
+    static String jsonCondiciones(Map<Condicion, Long> conteo) {
+        StringBuilder json = new StringBuilder("[");
+        for (Map.Entry<Condicion, Long> entrada : conteo.entrySet()) {
+            Condicion condicion = entrada.getKey();
+            separar(json);
+            json.append("{\"codigo\":").append(Respuestas.textoJson(condicion.name()))
+                    .append(",\"descripcion\":").append(Respuestas.textoJson(condicion.getDescripcion()))
+                    .append(",\"reglaKilometraje\":").append(Respuestas.textoJson(reglaKilometraje(condicion)))
+                    .append(",\"vehiculos\":").append(entrada.getValue()).append('}');
+        }
+        return json.append(']').toString();
+    }
+
+    /** Mileage rule of the condition (RN17): new units have 0 km, used units more. */
+    private static String reglaKilometraje(Condicion condicion) {
+        return switch (condicion) {
+            case NUEVA -> "0 km";
+            case USADA -> "Más de 0 km";
+        };
     }
 
     /**

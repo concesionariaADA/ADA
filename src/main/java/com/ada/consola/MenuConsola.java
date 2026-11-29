@@ -245,8 +245,10 @@ public class MenuConsola {
     }
 
     /**
-     * 4. Changes price, color, mileage and state of a vehicle; an empty Enter keeps each value
-     * and an invalid one is asked again right away.
+     * 4. Changes price, color, condition, mileage and state of a vehicle; an empty Enter keeps
+     * each value and an invalid one is asked again right away. The condition is asked before the
+     * mileage (S12): a new unit gets 0 km without asking; for a used one the mileage is asked,
+     * and Enter keeps the current mileage only when it is already above 0.
      */
     private void modificarVehiculo() throws ExcepcionNegocio {
         Vehiculo vehiculo = leerVehiculoPorNumeroSerie();
@@ -256,9 +258,18 @@ public class MenuConsola {
                 MenuConsola::aImporte, Vehiculo::validarPrecio));
         vehiculo.setColor(leerDato("Color [" + vehiculo.getColor() + "]: ", vehiculo.getColor(),
                 MenuConsola::comoTexto, Vehiculo::validarColor));
-        vehiculo.setKilometraje(leerDato("Kilometraje [" + vehiculo.getKilometraje() + "]: ",
-                vehiculo.getKilometraje(), MenuConsola::aEnteroNoNegativo,
-                km -> Vehiculo.validarKilometraje(vehiculo.getCondicion(), km)));
+        Condicion condicion = elegir("Condición", Condicion.class, vehiculo.getCondicion());
+        vehiculo.setCondicion(condicion);
+        if (condicion == Condicion.NUEVA) {
+            // A new unit has 0 km (RN17), so the mileage is not asked.
+            vehiculo.setKilometraje(0);
+        } else {
+            Integer actual = vehiculo.getKilometraje();
+            boolean conservable = actual != null && actual > 0;
+            vehiculo.setKilometraje(leerDato(conservable ? "Kilometraje [" + actual + "]: " : "Kilometraje: ",
+                    conservable ? actual : null, MenuConsola::aEnteroNoNegativo,
+                    km -> Vehiculo.validarKilometraje(condicion, km)));
+        }
         vehiculo.setEstado(elegir("Estado", EstadoUnidad.class, vehiculo.getEstado()));
 
         Vehiculo modificado = servicio.modificar(vehiculo);

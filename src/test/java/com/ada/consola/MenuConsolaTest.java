@@ -497,8 +497,8 @@ class MenuConsolaTest {
     @Test
     void modificarNoMarcaAsteriscosYVuelveAPedirElPrecioInvalidoConservandoLoDemas() {
         Automovil auto = autoGuardado("8AJBA3CD1N1234567");
-        String salida = ejecutar("4", "NOEXISTE", "8ajba3cd1n1234567", "abc", "-5", "0", "1e5", "250,5", "", "5",
-                "", "", "0");
+        String salida = ejecutar("4", "NOEXISTE", "8ajba3cd1n1234567", "abc", "-5", "0", "1e5", "250,5", "", "",
+                "", "0");
 
         // Only the serial number used to find the vehicle is required; the fields keep their value.
         assertEquals(2, contar(salida, PREGUNTA_SERIE), salida);
@@ -508,10 +508,10 @@ class MenuConsolaTest {
         assertEquals(2, contar(salida, "⚠ Ingrese un importe numérico"), salida);
         assertEquals(1, contar(salida, "⚠ No se admiten números negativos."), salida);
         assertEquals(1, contar(salida, "⚠ El precio debe ser mayor a cero."), salida);
-        assertEquals(1, contar(salida, "⚠ Una unidad nueva tiene 0 km."), salida);
         assertEquals(5, contar(salida, "Precio [100]: "), salida);
         assertEquals(1, contar(salida, "Color [Rojo]: "), salida);
-        assertEquals(2, contar(salida, "Kilometraje [0]: "), salida);
+        // Still Nueva: the mileage stays 0 and is not asked (S12).
+        assertEquals(0, contar(salida, "Kilometraje"), salida);
 
         assertEquals(new BigDecimal("250.5"), auto.getPrecio());
         assertEquals("Rojo", auto.getColor());
@@ -553,10 +553,13 @@ class MenuConsolaTest {
         assertTrue(salida.contains(PREGUNTA_SERIE + "8AJBA3CD1N1234567 Automóvil Toyota Etios 2023"), salida);
         assertTrue(salida.contains("Precio [100]: "), salida);
         assertTrue(salida.contains("Color [Rojo]: "), salida);
-        assertTrue(salida.contains("Kilometraje [0]: "), salida);
+        assertTrue(salida.contains("Condición:\n1. Nueva\n2. Usada\nElija una opción [Nueva]: "), salida);
+        // Enter keeps Nueva, so the mileage stays 0 without being asked (S12).
+        assertFalse(salida.contains("Kilometraje"), salida);
         assertTrue(salida.contains("2. Reservada"), salida);
         assertEquals(new BigDecimal("100"), auto.getPrecio());
         assertEquals("Verde", auto.getColor());
+        assertEquals(Condicion.NUEVA, auto.getCondicion());
         assertEquals(0, auto.getKilometraje());
         assertEquals(EstadoUnidad.RESERVADA, auto.getEstado());
         assertEquals(2, repositorio.guardados);
@@ -566,7 +569,7 @@ class MenuConsolaTest {
     @Test
     void modificarConSerieInexistenteOVaciaLaVuelveAPedirYSigue() {
         Motocicleta moto = motoGuardada("CUADRO-1");
-        String salida = ejecutar("4", "7", "", " xyz-9 ", " cuadro-1 ", "60", "", "", "", "0");
+        String salida = ejecutar("4", "7", "", " xyz-9 ", " cuadro-1 ", "60", "", "", "", "", "0");
 
         assertEquals(4, contar(salida, PREGUNTA_SERIE), salida);
         assertEquals(1, contar(salida, "⚠ No existe un vehículo con número de serie 7."), salida);
@@ -576,8 +579,51 @@ class MenuConsolaTest {
         assertTrue(salida.lastIndexOf("⚠ No existe") < salida.indexOf(moto.toString()), salida);
         assertEquals(2, contar(salida, MENU), salida);
         assertEquals(new BigDecimal("60"), moto.getPrecio());
+        // Enter keeps Usada and, as it is above 0, the current mileage too (S12).
+        assertTrue(salida.contains("Elija una opción [Usada]: "), salida);
+        assertEquals(1, contar(salida, "Kilometraje [500]: "), salida);
+        assertEquals(Condicion.USADA, moto.getCondicion());
+        assertEquals(500, moto.getKilometraje());
         assertEquals(2, repositorio.guardados);
         assertTrue(salida.contains("✔ Vehículo modificado: " + moto), salida);
+    }
+
+    @Test
+    void modificarDeUsadaANuevaPoneCeroKmSinPedirlo() {
+        Motocicleta moto = motoGuardada("CUADRO-1");
+        String salida = ejecutar("4", "cuadro-1", "", "", "1", "", "0");
+
+        assertTrue(salida.contains("Condición:\n1. Nueva\n2. Usada\nElija una opción [Usada]: "), salida);
+        assertFalse(salida.contains("Kilometraje"), salida);
+        assertEquals(Condicion.NUEVA, moto.getCondicion());
+        assertEquals(0, moto.getKilometraje());
+        assertEquals(2, repositorio.guardados);
+        assertTrue(salida.contains("✔ Vehículo modificado: " + moto), salida);
+        assertTrue(salida.contains("Nueva 0 km"), salida);
+    }
+
+    @Test
+    void modificarDeNuevaAUsadaPideElKmAntesDelEstadoYRechazaCeroHastaUnoValido() {
+        Automovil auto = autoGuardado("8AJBA3CD1N1234567");
+        String salida = ejecutar("4", "8ajba3cd1n1234567", "", "", "2", "", "0", "abc", "-3", "15000", "",
+                "0");
+
+        int condicion = salida.indexOf("Condición:");
+        int kilometraje = salida.indexOf("Kilometraje: ");
+        int estado = salida.indexOf("Estado:");
+        assertTrue(condicion > salida.indexOf("Color [Rojo]: ") && kilometraje > condicion && estado > kilometraje,
+                salida);
+        // The current 0 km is not valid for a used unit, so Enter does not keep it.
+        assertFalse(salida.contains("Kilometraje [0]: "), salida);
+        assertEquals(5, contar(salida, "Kilometraje: "), salida);
+        assertEquals(1, contar(salida, "⚠ El dato es obligatorio."), salida);
+        assertEquals(1, contar(salida, "⚠ Una unidad usada tiene más de 0 km."), salida);
+        assertEquals(1, contar(salida, "⚠ Ingrese un número entero."), salida);
+        assertEquals(1, contar(salida, "⚠ No se admiten números negativos."), salida);
+        assertEquals(Condicion.USADA, auto.getCondicion());
+        assertEquals(15000, auto.getKilometraje());
+        assertEquals(2, repositorio.guardados);
+        assertTrue(salida.contains("✔ Vehículo modificado: " + auto), salida);
     }
 
     @Test

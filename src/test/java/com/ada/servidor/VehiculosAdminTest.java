@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Read-only vehicle lists of the admin (T8, S11): {@code GET /api/admin/vehiculos?tipo=...}
  * through the real server and the real {@link ServicioStock} over an in-memory repository,
  * plus the three pages and their script served from the real {@code frontend/} directory.
+ * Also the "Tipos de condición" module (T9, S12): {@code GET /api/admin/condiciones} and its page.
  */
 class VehiculosAdminTest {
 
@@ -309,6 +310,124 @@ class VehiculosAdminTest {
         HttpResponse<String> api = get("/js/api.js", null);
         assertTrue(api.body().contains("\"/api/admin/vehiculos?tipo=\" + encodeURIComponent(tipo)"));
         assertTrue(api.body().contains("vehiculos: vehiculos"));
+    }
+
+    // --- Tipos de condición (T9, S12) ---
+
+    private static final String RUTA_CONDICIONES = "/api/admin/condiciones";
+
+    @Test
+    void condicionesConSesionDevuelveCadaCondicionConSuReglaYLosVehiculosActivos() throws Exception {
+        cargarUnoDeCadaTipo();
+        Automovil borrado = auto("8AJBA3CD1N0000002");
+        repositorio.guardar(borrado);
+        stock.darDeBaja(borrado.getId());
+        iniciar();
+        HttpResponse<String> respuesta = get(RUTA_CONDICIONES, sesion());
+        assertEquals(200, respuesta.statusCode());
+        assertEquals(JSON, tipo(respuesta));
+        assertEquals("no-store", respuesta.headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("[{\"codigo\":\"NUEVA\",\"descripcion\":\"Nueva\",\"reglaKilometraje\":\"0 km\","
+                + "\"vehiculos\":1},{\"codigo\":\"USADA\",\"descripcion\":\"Usada\","
+                + "\"reglaKilometraje\":\"Más de 0 km\",\"vehiculos\":2}]", respuesta.body());
+    }
+
+    @Test
+    void condicionesSinVehiculosListaAmbasConCero() throws Exception {
+        iniciar();
+        HttpResponse<String> respuesta = get(RUTA_CONDICIONES, sesion());
+        assertEquals(200, respuesta.statusCode());
+        assertEquals("[{\"codigo\":\"NUEVA\",\"descripcion\":\"Nueva\",\"reglaKilometraje\":\"0 km\","
+                + "\"vehiculos\":0},{\"codigo\":\"USADA\",\"descripcion\":\"Usada\","
+                + "\"reglaKilometraje\":\"Más de 0 km\",\"vehiculos\":0}]", respuesta.body());
+    }
+
+    @Test
+    void condicionesSinSesionDevuelve401SinConsultarElStock() throws Exception {
+        iniciar();
+        for (String token : new String[] {null, "x".repeat(43)}) {
+            HttpResponse<String> respuesta = get(RUTA_CONDICIONES, token);
+            assertEquals(401, respuesta.statusCode(), String.valueOf(token));
+            assertEquals("{\"error\":\"no autorizado\"}", respuesta.body());
+        }
+        assertEquals(0, repositorio.consultas.get());
+    }
+
+    @Test
+    void condicionesConOtroMetodoDevuelve405ConAllowGetSinConsultarElStock() throws Exception {
+        iniciar();
+        String token = sesion();
+        for (String metodo : new String[] {"POST", "PUT", "DELETE"}) {
+            HttpResponse<String> respuesta = enviar(solicitud(RUTA_CONDICIONES, token)
+                    .method(metodo, HttpRequest.BodyPublishers.noBody()).build());
+            assertEquals(405, respuesta.statusCode(), metodo);
+            assertEquals("GET", respuesta.headers().firstValue("Allow").orElse(""), metodo);
+            assertEquals(JSON, tipo(respuesta), metodo);
+        }
+        assertEquals(0, repositorio.consultas.get());
+    }
+
+    @Test
+    void condicionesConErrorDeBaseDevuelve500OkFalse() throws Exception {
+        repositorio.fallar = true;
+        iniciar();
+        HttpResponse<String> respuesta = get(RUTA_CONDICIONES, sesion());
+        assertEquals(500, respuesta.statusCode());
+        assertEquals("{\"ok\":false}", respuesta.body());
+    }
+
+    @Test
+    void condicionesSinServicioDeStockDevuelve404() throws Exception {
+        ServicioAutenticacion servicio = servicio();
+        servidor = new ServidorWeb(0, ServidorWeb.FRONTEND_POR_DEFECTO, servicio,
+                () -> new ResumenPanel(1, 2, 3, 4, 5, 6), null);
+        servidor.agregarFiltroAdmin(new FiltroSesion(servicio));
+        servidor.iniciar();
+        HttpResponse<String> respuesta = get(RUTA_CONDICIONES, sesion());
+        assertEquals(404, respuesta.statusCode());
+        assertEquals("{\"error\":\"no encontrado\"}", respuesta.body());
+    }
+
+    @Test
+    void paginaDeCondicionesSeSirveConSesionConTablaYScript() throws Exception {
+        iniciar();
+        HttpResponse<String> respuesta = get("/admin/condiciones", sesion());
+        String html = respuesta.body();
+        assertEquals(200, respuesta.statusCode());
+        assertTrue(tipo(respuesta).startsWith("text/html"));
+        assertTrue(html.contains("<title>Tipos de condición - ADA Admin</title>"), html);
+        assertTrue(html.contains("id=\"condiciones-filas\""), html);
+        assertTrue(html.contains("id=\"condiciones-error\""), html);
+        assertTrue(html.contains("Cargando…"), html);
+        for (String columna : new String[] {"Código", "Descripción", "Regla de kilometraje", "Vehículos"}) {
+            assertTrue(html.contains(">" + columna + "</th>"), columna);
+        }
+        for (String script : new String[] {"/js/tema-admin.js", "/js/api.js", "/js/menu-admin.js",
+                "/js/condiciones-admin.js"}) {
+            assertTrue(html.contains(script), script);
+        }
+        HttpResponse<String> sinSesion = get("/admin/condiciones", null);
+        assertEquals(302, sinSesion.statusCode());
+        assertEquals("/admin/login", sinSesion.headers().firstValue("Location").orElse(""));
+    }
+
+    @Test
+    void scriptDeCondicionesUsaLaApiYElMenuTieneLaEntradaTrasTiposDeVehiculo() throws Exception {
+        iniciar();
+        HttpResponse<String> script = get("/js/condiciones-admin.js", null);
+        assertEquals(200, script.statusCode());
+        assertTrue(script.body().contains("window.Api.condiciones("));
+        assertFalse(script.body().contains("fetch("), "every API call lives in api.js");
+        String api = get("/js/api.js", null).body();
+        assertTrue(api.contains("obtenerJsonAdmin(\"/api/admin/condiciones\")"));
+        assertTrue(api.contains("condiciones: condiciones"));
+        String menu = get("/js/menu-admin.js", null).body();
+        String tiposVehiculo = "{ texto: \"Tipos de vehículo\", url: \"/admin/tipos-vehiculo\" },";
+        int entrada = menu.indexOf(tiposVehiculo);
+        assertTrue(entrada > menu.indexOf("titulo: \"VEHÍCULOS\""), "Tipos de vehículo missing");
+        String siguiente = menu.substring(entrada + tiposVehiculo.length()).stripLeading();
+        assertTrue(siguiente.startsWith("{ texto: \"Tipos de condición\", url: \"/admin/condiciones\" }"),
+                siguiente);
     }
 
     // --- Data ---

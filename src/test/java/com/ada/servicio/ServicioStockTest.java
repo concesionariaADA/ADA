@@ -299,6 +299,22 @@ class ServicioStockTest {
     }
 
     @Test
+    void contarPorCondicionIncluyeTodasLasCondicionesEnOrdenYSoloLosActivos() throws Exception {
+        Map<Condicion, Long> vacio = servicio.contarPorCondicion();
+        assertEquals(List.of(Condicion.NUEVA, Condicion.USADA), List.copyOf(vacio.keySet()));
+        assertEquals(List.of(0L, 0L), List.copyOf(vacio.values()));
+
+        servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo borrado = servicio.registrar(auto("8AJBA3CD1N7654321"));
+        servicio.registrar(moto("CUADRO-1"));
+        servicio.registrar(moto("CUADRO-2"));
+        servicio.darDeBaja(borrado.getId());
+        Map<Condicion, Long> conteo = servicio.contarPorCondicion();
+        assertEquals(List.of(Condicion.NUEVA, Condicion.USADA), List.copyOf(conteo.keySet()));
+        assertEquals(List.of(1L, 2L), List.copyOf(conteo.values()));
+    }
+
+    @Test
     void listarPorTipoDevuelveSoloLosActivosDelTipoEnOrden() throws Exception {
         Vehiculo primero = servicio.registrar(auto("8AJBA3CD1N1234567"));
         Vehiculo moto = servicio.registrar(moto("CUADRO-1"));
