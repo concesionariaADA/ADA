@@ -22,6 +22,17 @@ public class Camioneta extends Vehiculo {
         return "Cabina: " + describir(cabina) + ", tracción " + describir(traccion);
     }
 
+    @Override
+    protected void validarDatosPropios() throws DatoInvalidoException {
+        validarVin();
+        if (cabina == null) {
+            throw new DatoInvalidoException("cabina", "La cabina es obligatoria.");
+        }
+        if (traccion == null) {
+            throw new DatoInvalidoException("traccion", "La tracción es obligatoria.");
+        }
+    }
+
     public TipoCabina getCabina() {
         return cabina;
     }

@@ -2,7 +2,9 @@ package com.ada.dominio;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.Year;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * A stock unit of the dealership (RN16): the common data of cars, pickups and motorcycles.
@@ -18,6 +20,9 @@ import java.util.Objects;
 public abstract class Vehiculo implements Comercializable, Serializable {
 
     private static final long serialVersionUID = 1L;
+
+    /** 17 letters and digits without I, O or Q (ISO 3779). */
+    private static final Pattern VIN = Pattern.compile("[A-HJ-NPR-Z0-9]{17}");
 
     private Long id;
     private String numeroSerie;
@@ -40,6 +45,74 @@ public abstract class Vehiculo implements Comercializable, Serializable {
      * Each subclass describes its own attributes.
      */
     public abstract String getDetalleTipo();
+
+    /**
+     * Checks the business rules of the vehicle: first the common data, then the data of
+     * its type through {@link #validarDatosPropios()}.
+     *
+     * @throws DatoInvalidoException with the first value that breaks a rule
+     */
+    public final void validar() throws DatoInvalidoException {
+        if (estaVacio(numeroSerie)) {
+            throw new DatoInvalidoException("numeroSerie", "El número de serie es obligatorio.");
+        }
+        if (modeloId == null) {
+            throw new DatoInvalidoException("modelo", "El modelo es obligatorio.");
+        }
+        int anioMaximo = Year.now().getValue() + 1;
+        if (anio == null || anio < 1900 || anio > anioMaximo) {
+            throw new DatoInvalidoException("anio", "El año debe estar entre 1900 y " + anioMaximo + ".");
+        }
+        if (estaVacio(color)) {
+            throw new DatoInvalidoException("color", "El color es obligatorio.");
+        }
+        if (condicion == null) {
+            throw new DatoInvalidoException("condicion", "La condición es obligatoria.");
+        }
+        if (kilometraje == null) {
+            throw new DatoInvalidoException("kilometraje", "El kilometraje es obligatorio.");
+        }
+        if (condicion == Condicion.NUEVA && kilometraje != 0) {
+            throw new DatoInvalidoException("kilometraje", "Una unidad nueva tiene 0 km.");
+        }
+        if (condicion == Condicion.USADA && kilometraje <= 0) {
+            throw new DatoInvalidoException("kilometraje", "Una unidad usada tiene más de 0 km.");
+        }
+        if (precio == null || precio.signum() <= 0) {
+            throw new DatoInvalidoException("precio", "El precio debe ser mayor a cero.");
+        }
+        if (estado == null) {
+            throw new DatoInvalidoException("estado", "El estado es obligatorio.");
+        }
+        if (transmision == null) {
+            throw new DatoInvalidoException("transmision", "La transmisión es obligatoria.");
+        }
+        validarDatosPropios();
+    }
+
+    /**
+     * Checks the attributes of the concrete type. Called by {@link #validar()} once the
+     * common data is valid.
+     *
+     * @throws DatoInvalidoException with the first value that breaks a rule
+     */
+    protected abstract void validarDatosPropios() throws DatoInvalidoException;
+
+    /**
+     * Checks that the serial number is a chassis number (VIN), the identifier of cars and
+     * pickups (D12). Case is ignored.
+     */
+    protected final void validarVin() throws DatoInvalidoException {
+        if (!VIN.matcher(numeroSerie.trim().toUpperCase()).matches()) {
+            throw new DatoInvalidoException("numeroSerie",
+                    "El número de chasis (VIN) debe tener 17 caracteres, letras y números, sin I, O ni Q.");
+        }
+    }
+
+    /** Whether a text is null or only blanks. */
+    protected static boolean estaVacio(String texto) {
+        return texto == null || texto.isBlank();
+    }
 
     /** A vehicle is on sale only while it is available (RN02). */
     @Override

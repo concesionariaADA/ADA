@@ -21,6 +21,14 @@ public class Automovil extends Vehiculo {
         return "Carrocería: " + describir(carroceria);
     }
 
+    @Override
+    protected void validarDatosPropios() throws DatoInvalidoException {
+        validarVin();
+        if (carroceria == null) {
+            throw new DatoInvalidoException("carroceria", "La carrocería es obligatoria.");
+        }
+    }
+
     public TipoCarroceria getCarroceria() {
         return carroceria;
     }

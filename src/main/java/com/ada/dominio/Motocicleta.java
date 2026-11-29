@@ -22,6 +22,17 @@ public class Motocicleta extends Vehiculo {
         return "Estilo: " + describir(estilo) + ", " + (cilindrada == null ? "-" : cilindrada) + " cc";
     }
 
+    /** The serial number is the frame number (RN22), so it has no VIN format. */
+    @Override
+    protected void validarDatosPropios() throws DatoInvalidoException {
+        if (estilo == null) {
+            throw new DatoInvalidoException("estilo", "El estilo es obligatorio.");
+        }
+        if (cilindrada == null || cilindrada <= 0) {
+            throw new DatoInvalidoException("cilindrada", "La cilindrada debe ser un entero positivo.");
+        }
+    }
+
     public EstiloMotocicleta getEstilo() {
         return estilo;
     }
