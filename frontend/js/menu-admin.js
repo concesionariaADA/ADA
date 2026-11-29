@@ -21,7 +21,8 @@
         { texto: "Automóviles", url: "/admin/automoviles" },
         { texto: "Camionetas", url: "/admin/camionetas" },
         { texto: "Motocicletas", url: "/admin/motocicletas" },
-        { texto: "Tipos de vehículo", url: "/admin/tipos-vehiculo" }
+        { texto: "Tipos de vehículo", url: "/admin/tipos-vehiculo" },
+        { texto: "Menú consola", url: "/admin/consola" }
       ]
     },
     {

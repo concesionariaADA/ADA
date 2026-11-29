@@ -12,6 +12,8 @@ import com.sun.net.httpserver.HttpHandler;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Admin API ({@code /api/admin/**}). Session endpoints (Issue #3):
@@ -40,6 +43,10 @@ import java.util.Optional;
  *       <li>{@code GET /api/admin/tipos-vehiculo} — vehicle types with brand and model counts.</li>
  *       <li>{@code GET /api/admin/modelos} — models with their brand and type.</li>
  *     </ul></li>
+ *   <li>{@code POST /api/admin/consola} — opens the TFI console menu in a terminal window of
+ *       the server PC (T6, S8), only when a {@link LanzadorConsola} is given: 200
+ *       {@code {"ok":true}}, 403 when the remote address is not loopback, 501 when the OS is
+ *       not supported and 500 when the launch fails, each with an {@code error} message.</li>
  * </ul>
  * Any other path answers 404 JSON. Without a {@link ServicioAutenticacion} every path
  * answers 404. Passwords are never logged.
@@ -53,6 +60,11 @@ final class ManejadorApiAdmin implements HttpHandler {
     static final String RUTA_MARCAS = "/api/admin/marcas";
     static final String RUTA_TIPOS_VEHICULO = "/api/admin/tipos-vehiculo";
     static final String RUTA_MODELOS = "/api/admin/modelos";
+    static final String RUTA_CONSOLA = "/api/admin/consola";
+
+    static final String ERROR_CONSOLA_REMOTA = "El menú de consola solo se abre desde la PC del servidor.";
+    static final String ERROR_CONSOLA_SISTEMA = "El menú de consola solo se abre en Windows.";
+    static final String ERROR_CONSOLA_LANZAR = "No se pudo abrir el menú de consola.";
 
     /** Largest login body accepted, in bytes. */
     static final int CUERPO_MAXIMO = 4096;
@@ -64,6 +76,8 @@ final class ManejadorApiAdmin implements HttpHandler {
     private final ServicioAutenticacion autenticacion;
     private final RepositorioPanel repositorioPanel;
     private final RepositorioCatalogo repositorioCatalogo;
+    private final LanzadorConsola lanzadorConsola;
+    private final Predicate<InetAddress> esDireccionLocal;
 
     /** @param autenticacion login service, or null for no endpoints (all 404) */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion) {
@@ -85,9 +99,24 @@ final class ManejadorApiAdmin implements HttpHandler {
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo) {
+        this(autenticacion, repositorioPanel, repositorioCatalogo, null, InetAddress::isLoopbackAddress);
+    }
+
+    /**
+     * @param autenticacion       login service, or null for no endpoints (all 404)
+     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
+     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
+     */
+    ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
+                      RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
+                      Predicate<InetAddress> esDireccionLocal) {
         this.autenticacion = autenticacion;
         this.repositorioPanel = repositorioPanel;
         this.repositorioCatalogo = repositorioCatalogo;
+        this.lanzadorConsola = lanzadorConsola;
+        this.esDireccionLocal = esDireccionLocal;
     }
 
     @Override
@@ -112,6 +141,8 @@ final class ManejadorApiAdmin implements HttpHandler {
                         () -> jsonTipos(repositorioCatalogo.listarTiposVehiculo()));
             } else if (RUTA_MODELOS.equals(ruta) && repositorioCatalogo != null) {
                 consultarLista(intercambio, "models", () -> jsonModelos(repositorioCatalogo.listarModelos()));
+            } else if (RUTA_CONSOLA.equals(ruta) && lanzadorConsola != null) {
+                abrirConsola(intercambio);
             } else {
                 noEncontrado(intercambio);
             }
@@ -211,6 +242,37 @@ final class ManejadorApiAdmin implements HttpHandler {
                 + ",\"ventasConfirmadas\":" + resumen.ventasConfirmadas()
                 + ",\"clientes\":" + resumen.clientes()
                 + ",\"empleados\":" + resumen.empleados() + "}");
+    }
+
+    /**
+     * Opens the console menu. The session was already checked by the admin filter; the
+     * launcher only runs for loopback requests on a supported OS and receives no request data.
+     */
+    private void abrirConsola(HttpExchange intercambio) throws IOException {
+        if (!soloMetodo(intercambio, "POST")) {
+            return;
+        }
+        InetSocketAddress remota = intercambio.getRemoteAddress();
+        if (remota == null || remota.getAddress() == null || !esDireccionLocal.test(remota.getAddress())) {
+            enviarError(intercambio, 403, ERROR_CONSOLA_REMOTA);
+            return;
+        }
+        if (!lanzadorConsola.esSistemaSoportado()) {
+            enviarError(intercambio, 501, ERROR_CONSOLA_SISTEMA);
+            return;
+        }
+        try {
+            lanzadorConsola.abrir();
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Admin console menu: could not start the terminal: " + e.getMessage());
+            enviarError(intercambio, 500, ERROR_CONSOLA_LANZAR);
+            return;
+        }
+        Respuestas.enviarJson(intercambio, 200, OK);
+    }
+
+    private static void enviarError(HttpExchange intercambio, int codigo, String mensaje) throws IOException {
+        Respuestas.enviarJson(intercambio, codigo, "{\"error\":" + Respuestas.textoJson(mensaje) + "}");
     }
 
     /** Reads one catalog list already rendered as JSON. */

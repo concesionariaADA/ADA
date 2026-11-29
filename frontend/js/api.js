@@ -90,6 +90,34 @@
     return obtenerJsonAdmin("/api/admin/modelos");
   }
 
+  // POST /api/admin/consola -> {ok, status, error}. Opens the TFI console menu in a
+  // terminal window of the server PC. error is the backend message ("error" field)
+  // or null. A 401 redirects to the login page like the other admin calls.
+  async function abrirMenuConsola() {
+    const respuesta = await fetch("/api/admin/consola", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      credentials: "same-origin"
+    });
+    if (respuesta.status === 401) {
+      window.location.href = "/admin/login";
+      const error = new Error("HTTP 401");
+      error.sesionVencida = true;
+      throw error;
+    }
+    let datos = null;
+    try {
+      datos = await respuesta.json();
+    } catch (error) {
+      // Body is not JSON: only the status is reported.
+    }
+    return {
+      ok: respuesta.ok,
+      status: respuesta.status,
+      error: datos && typeof datos.error === "string" ? datos.error : null
+    };
+  }
+
   window.Api = Object.freeze({
     salud: salud,
     iniciarSesion: iniciarSesion,
@@ -98,6 +126,7 @@
     dashboard: dashboard,
     marcas: marcas,
     tiposVehiculo: tiposVehiculo,
-    modelos: modelos
+    modelos: modelos,
+    abrirMenuConsola: abrirMenuConsola
   });
 })();
