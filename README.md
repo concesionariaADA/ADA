@@ -62,3 +62,44 @@ Acceso a la base:
 - Otro cliente (DBeaver, IntelliJ): host `localhost`, puerto `POSTGRES_PORT` del `.env`.
 
 Comandos útiles: `docker compose stop` (detiene sin borrar datos) y `docker compose down -v` (borra los contenedores **y los datos**).
+
+La base se crea sola con `db/init/01_esquema_inicial.sql` cuando el volumen está vacío. Para comprobar las reglas de la base: `docker exec -i ada-postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/pruebas/verificar_esquema.sql` (debe terminar con `ALL SCHEMA CHECKS PASSED`).
+
+## Ejecutar la aplicación
+
+El backend es Java puro: el servidor HTTP del JDK entrega las páginas de `frontend/` y la API desde el mismo proceso.
+
+1. Agregar al `.env` el puerto del servidor: `SERVIDOR_PUERTO=8080` (si falta, usa `8080`).
+2. Compilar y copiar las dependencias: `mvn -q compile dependency:copy-dependencies -DincludeScope=runtime`.
+3. Arrancar el servidor (Windows; en Linux o macOS cambiar `;` por `:`):
+   ```
+   java -cp "target/classes;target/dependency/*" com.ada.Main
+   ```
+   También se puede ejecutar `com.ada.Main` desde el IDE.
+4. Abrir http://localhost:8080/ (sitio público) y http://localhost:8080/admin (Backoffice). El servidor solo acepta conexiones desde la propia PC.
+
+### Primer administrador
+
+Solo un empleado con función Administrativa entra al `/admin` (RN19). Para crear el primero, desde una terminal (no desde el IDE, porque pide la contraseña sin mostrarla):
+
+```
+java -cp "target/classes;target/dependency/*" com.ada.empleados.CrearAdministrador <legajo> <nombre> <apellido> <usuario>
+```
+
+Pide la contraseña dos veces (mínimo 8 caracteres) y la guarda cifrada. La sesión del `/admin` vence tras 30 minutos sin actividad.
+
+### Menú de consola (TFI)
+
+El menú de consola del Trabajo Final Integrador gestiona solo el stock de vehículos: listar, alta, buscar por marca, modificar, baja y resumen por tipo. Usa la misma base del `.env` que la web, así que lo que se carga desde la consola queda en la base que usa el `/admin`. El diagrama de clases y el detalle de los ejes del TFI están en [docs/uml-clases.md](docs/uml-clases.md).
+
+- **Directo desde una terminal** (Windows), con la base levantada y después de compilar (paso 2):
+  ```
+  chcp 65001
+  java -cp "target/classes;target/dependency/*" com.ada.consola.AppConsola
+  ```
+  `chcp 65001` pone la terminal en UTF-8 para que se vean bien los acentos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" com.ada.consola.AppConsola`.
+- **Desde el `/admin`**: en el menú lateral, sección VEHÍCULOS, entrar a **Menú consola** y apretar **Abrir menú de consola**. Abre una ventana de terminal con el menú en la PC donde corre el servidor. Solo funciona desde esa misma PC y en Windows.
+
+### Pruebas
+
+`mvn test` corre las pruebas de Java. Una de ellas consulta la base de Docker y se omite si la base no está levantada.
