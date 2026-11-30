@@ -11,10 +11,13 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum EstiloMotocicleta implements Descriptible {
 
+    /** Moto de uso urbano. */
     // Moto de uso urbano.
     CALLE("Calle"),
+    /** Moto deportiva. */
     // Moto deportiva.
     DEPORTIVA("Deportiva"),
+    /** Scooter. */
     // Scooter.
     SCOOTER("Scooter");
 

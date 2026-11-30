@@ -15,6 +15,12 @@ public class PersistenciaException extends RuntimeException {
     // Versión de serialización de la excepción.
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Crea la excepción con un mensaje y la causa original.
+     *
+     * @param mensaje descripción de la falla
+     * @param causa excepción original que causó la falla
+     */
     // Constructor: recibe un mensaje y la excepción original que causó la falla.
     public PersistenciaException(String mensaje, Throwable causa) {
         // [Herencia] delega en RuntimeException, que guarda mensaje y causa (getCause()).

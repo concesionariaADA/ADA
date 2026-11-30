@@ -15,6 +15,11 @@ public class EmpleadoNoEncontradoException extends ExcepcionNegocio {
     // Versión de serialización de la excepción.
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Crea la excepción con un mensaje que incluye el legajo buscado.
+     *
+     * @param legajo legajo que no se encontró
+     */
     // Constructor que recibe el legajo que no se encontró.
     public EmpleadoNoEncontradoException(String legajo) {
         // [Herencia] arma el mensaje con el legajo y lo pasa a ExcepcionNegocio.

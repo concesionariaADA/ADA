@@ -1,0 +1,75 @@
+erDiagram
+    tipo_vehiculo {
+        smallint id PK "1 AUTOMOVIL, 2 CAMIONETA, 3 MOTOCICLETA"
+        varchar nombre UK "CHECK IN AUTOMOVIL, CAMIONETA, MOTOCICLETA"
+        varchar tipo_vpic "car, truck, motorcycle"
+    }
+    marca {
+        integer id PK "IDENTITY"
+        integer make_id_vpic UK "MakeId vPIC, nullable"
+        varchar nombre "NOT NULL"
+        boolean habilitada "DEFAULT false, CHECK NOT habilitada OR logo_ruta IS NOT NULL"
+        varchar logo_ruta
+        boolean baja "DEFAULT false, baja logica"
+    }
+    marca_tipo_vehiculo {
+        integer marca_id PK,FK "ref marca.id"
+        smallint tipo_vehiculo_id PK,FK "ref tipo_vehiculo.id"
+    }
+    modelo {
+        integer id PK,UK "IDENTITY; UK compuesta (id, tipo_vehiculo_id)"
+        integer model_id_vpic UK "UK (marca_id, tipo_vehiculo_id, model_id_vpic)"
+        varchar nombre "NOT NULL"
+        integer marca_id FK,UK "FK compuesta a marca_tipo_vehiculo"
+        smallint tipo_vehiculo_id FK,UK "FK compuesta a marca_tipo_vehiculo"
+        boolean baja "DEFAULT false"
+    }
+    unidad {
+        bigint id PK,UK "IDENTITY; UK compuesta (id, tipo_vehiculo_id)"
+        varchar numero_serie UK "NOT NULL, RN01"
+        varchar numero_motor UK "nullable, RN01"
+        integer modelo_id FK "FK compuesta (modelo_id, tipo_vehiculo_id) a modelo"
+        smallint tipo_vehiculo_id FK,UK "FK compuesta a modelo"
+        smallint anio "NOT NULL"
+        varchar color "NOT NULL"
+        integer kilometraje "CHECK NUEVA = 0, USADA > 0"
+        numeric precio "numeric 12,2, CHECK > 0"
+        varchar condicion "CHECK NUEVA, USADA"
+        varchar estado "CHECK DISPONIBLE, RESERVADA, VENDIDA, FUERA_DE_EXHIBICION"
+        text descripcion
+        boolean baja "DEFAULT false"
+    }
+    automovil {
+        bigint unidad_id PK,FK "FK compuesta a unidad"
+        smallint tipo_vehiculo_id FK "DEFAULT 1, CHECK = 1"
+        varchar transmision "CHECK AUTOMATICA, MECANICA"
+        varchar carroceria "D11"
+    }
+    camioneta {
+        bigint unidad_id PK,FK "FK compuesta a unidad"
+        smallint tipo_vehiculo_id FK "DEFAULT 2, CHECK = 2"
+        varchar transmision "CHECK AUTOMATICA, MECANICA"
+        varchar cabina "D11"
+        varchar traccion "CHECK 4x2, 4x4"
+    }
+    motocicleta {
+        bigint unidad_id PK,FK "FK compuesta a unidad"
+        smallint tipo_vehiculo_id FK "DEFAULT 3, CHECK = 3"
+        integer cilindrada "cc, CHECK > 0"
+        varchar categoria_uso "D11"
+        varchar transmision "CHECK AUTOMATICA, MECANICA"
+    }
+    imagen_unidad {
+        bigint id PK "IDENTITY"
+        bigint unidad_id FK "ref unidad.id"
+        varchar ruta "NOT NULL"
+        smallint orden "DEFAULT 1"
+    }
+    tipo_vehiculo ||--o{ marca_tipo_vehiculo : "se ofrece en"
+    marca ||--o{ marca_tipo_vehiculo : "ofrece"
+    marca_tipo_vehiculo ||--o{ modelo : "agrupa (FK compuesta)"
+    modelo ||--o{ unidad : "es modelo de (FK compuesta con tipo)"
+    unidad ||--o| automovil : "subtipo auto (tipo 1)"
+    unidad ||--o| camioneta : "subtipo camioneta (tipo 2)"
+    unidad ||--o| motocicleta : "subtipo moto (tipo 3)"
+    unidad ||--o{ imagen_unidad : "tiene"

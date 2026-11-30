@@ -16,7 +16,11 @@ package modelo;
 // [Interfaz] declaración de la interfaz pública.
 public interface Descriptible {
 
-    /** Etiqueta que ve el usuario, por ejemplo "Sedán" para {@code TipoCarroceria.SEDAN}. */
+    /**
+     * Etiqueta que ve el usuario, por ejemplo "Sedán" para {@code TipoCarroceria.SEDAN}.
+     *
+     * @return etiqueta legible de la constante
+     */
     // Método abstracto que cada enum implementa con su propia descripción.
     String getDescripcion();
 }
