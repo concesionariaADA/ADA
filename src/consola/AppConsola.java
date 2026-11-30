@@ -7,12 +7,12 @@ import servicio.ServicioStock;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Punto de entrada del menú de consola: conecta la capa de negocio con la base de datos
  * PostgreSQL configurada en {@code .env} (la misma que usa la web) y ejecuta
- * {@link MenuConsola} en la terminal, leyendo y escribiendo en UTF-8.
+ * {@link MenuConsola} en la terminal, leyendo en UTF-8 y escribiendo sin tildes
+ * ({@link SalidaSinTildes}).
  *
  * <p>[Capa de presentación: consola] "Diseño vs. Negocio": aquí solo se arman los objetos; las
  * reglas están en {@link ServicioStock} y el acceso a datos en los repositorios JDBC.
@@ -36,8 +36,9 @@ public final class AppConsola {
      * @param args no se usan
      */
     public static void main(String[] args) {
-        // Salida estándar en UTF-8 con autoflush, para que los acentos y los símbolos ⚠ ✔ se vean bien.
-        PrintStream salida = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+        // Salida estándar sin tildes (solo ASCII) con autoflush: el cmd de Windows la muestra bien
+        // sin necesidad de chcp 65001.
+        PrintStream salida = new SalidaSinTildes(new FileOutputStream(FileDescriptor.out));
         ServicioStock servicio = new ServicioStock(new RepositorioVehiculosJdbc(), new CatalogoVehiculosJdbc());
         try {
             new MenuConsola(servicio, System.in, salida).ejecutar();
