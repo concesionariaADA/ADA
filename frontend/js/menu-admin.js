@@ -21,7 +21,10 @@
         { texto: "Automóviles", url: "/admin/automoviles" },
         { texto: "Camionetas", url: "/admin/camionetas" },
         { texto: "Motocicletas", url: "/admin/motocicletas" },
-        { texto: "Tipos de vehículo", url: "/admin/tipos-vehiculo" }
+        { texto: "Tipos de vehículo", url: "/admin/tipos-vehiculo" },
+        { texto: "Tipos de condición", url: "/admin/condiciones" },
+        { texto: "Tipos de estado", url: "/admin/estados" },
+        { texto: "Menú consola", url: "/admin/consola" }
       ]
     },
     {
@@ -97,6 +100,12 @@
     usuario.id = "usuario-admin";
 
     contenedor.append(hamburguesa, marca, usuario);
+    // Day/night toggle (Issue #33), provided by /js/tema-admin.js.
+    if (window.TemaAdmin) {
+      const tema = window.TemaAdmin.crearBoton();
+      tema.classList.add("ms-3", "flex-shrink-0");
+      contenedor.appendChild(tema);
+    }
     barra.appendChild(contenedor);
     return barra;
   }

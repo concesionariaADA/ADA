@@ -1,7 +1,9 @@
 package com.ada.servidor;
 
 import com.ada.autenticacion.ServicioAutenticacion;
+import com.ada.catalogo.RepositorioCatalogo;
 import com.ada.panel.RepositorioPanel;
+import com.ada.servicio.ServicioStock;
 import com.sun.net.httpserver.Filter;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpServer;
@@ -13,8 +15,10 @@ import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 
 /**
  * HTTP server of the application, built only on the JDK {@link HttpServer} (D03b).
@@ -34,7 +38,10 @@ import java.util.concurrent.Executors;
  * {@link FiltroSesion} in there; this class implements no authentication itself. When a
  * {@link ServicioAutenticacion} is given, {@code /api/admin} serves the login, logout and
  * session endpoints, and the server refuses to start without at least one admin filter.
- * When a {@link RepositorioPanel} is given too, {@code /api/admin} also serves the dashboard.
+ * When a {@link RepositorioPanel} is given too, {@code /api/admin} also serves the dashboard,
+ * and with a {@link RepositorioCatalogo} it serves the brand, vehicle type and model lists.
+ * With a {@link ServicioStock} it serves the read-only vehicle lists by type (S11).
+ * With {@link #configurarMenuConsola(LanzadorConsola)} it also opens the console menu.
  */
 public final class ServidorWeb {
 
@@ -54,7 +61,11 @@ public final class ServidorWeb {
     private final Path directorioFrontend;
     private final ServicioAutenticacion autenticacion;
     private final RepositorioPanel repositorioPanel;
+    private final RepositorioCatalogo repositorioCatalogo;
+    private final ServicioStock servicioStock;
     private final List<Filter> filtrosAdmin = new ArrayList<>();
+    private LanzadorConsola lanzadorConsola;
+    private Predicate<InetAddress> esDireccionLocal = InetAddress::isLoopbackAddress;
     private HttpServer servidor;
     private ExecutorService ejecutor;
 
@@ -97,10 +108,47 @@ public final class ServidorWeb {
      */
     public ServidorWeb(int puerto, Path directorioFrontend, ServicioAutenticacion autenticacion,
                        RepositorioPanel repositorioPanel) {
+        this(puerto, directorioFrontend, autenticacion, repositorioPanel, null);
+    }
+
+    /**
+     * Server with the admin login endpoints, the dashboard and the catalog lists
+     * ({@code GET /api/admin/marcas}, {@code /tipos-vehiculo} and {@code /modelos}), all
+     * protected by the admin filters.
+     *
+     * @param puerto             port to listen on; {@code 0} picks a free port
+     * @param directorioFrontend base directory of the frontend files
+     * @param autenticacion      admin login service, or null for no login endpoints
+     * @param repositorioPanel   dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     */
+    public ServidorWeb(int puerto, Path directorioFrontend, ServicioAutenticacion autenticacion,
+                       RepositorioPanel repositorioPanel, RepositorioCatalogo repositorioCatalogo) {
+        this(puerto, directorioFrontend, autenticacion, repositorioPanel, repositorioCatalogo, null);
+    }
+
+    /**
+     * Server with the admin login endpoints, the dashboard, the catalog lists and the
+     * read-only vehicle lists by type ({@code GET /api/admin/vehiculos?tipo=...}, S11), all
+     * protected by the admin filters. The vehicle lists come from the same business layer as
+     * the console menu, so the web shows what the console loads.
+     *
+     * @param puerto             port to listen on; {@code 0} picks a free port
+     * @param directorioFrontend base directory of the frontend files
+     * @param autenticacion      admin login service, or null for no login endpoints
+     * @param repositorioPanel   dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * @param servicioStock      stock business layer, or null for no vehicle endpoint (404)
+     */
+    public ServidorWeb(int puerto, Path directorioFrontend, ServicioAutenticacion autenticacion,
+                       RepositorioPanel repositorioPanel, RepositorioCatalogo repositorioCatalogo,
+                       ServicioStock servicioStock) {
         this.puerto = puerto;
         this.directorioFrontend = directorioFrontend.toAbsolutePath().normalize();
         this.autenticacion = autenticacion;
         this.repositorioPanel = repositorioPanel;
+        this.repositorioCatalogo = repositorioCatalogo;
+        this.servicioStock = servicioStock;
     }
 
     /**
@@ -114,6 +162,27 @@ public final class ServidorWeb {
             throw new IllegalStateException("Admin filters must be added before starting the server.");
         }
         filtrosAdmin.add(filtro);
+    }
+
+    /**
+     * Enables {@code POST /api/admin/consola} (T6, S8), which opens the console menu with
+     * the given launcher. Only requests from a loopback address are accepted. Must be
+     * called before {@link #iniciar()}; without it the path answers 404.
+     */
+    public void configurarMenuConsola(LanzadorConsola lanzador) {
+        configurarMenuConsola(lanzador, InetAddress::isLoopbackAddress);
+    }
+
+    /**
+     * Same as {@link #configurarMenuConsola(LanzadorConsola)} with an explicit check of the
+     * remote address, so tests (which always connect from loopback) can simulate others.
+     */
+    synchronized void configurarMenuConsola(LanzadorConsola lanzador, Predicate<InetAddress> esLocal) {
+        if (servidor != null) {
+            throw new IllegalStateException("The console menu must be configured before starting the server.");
+        }
+        this.lanzadorConsola = Objects.requireNonNull(lanzador);
+        this.esDireccionLocal = Objects.requireNonNull(esLocal);
     }
 
     /** Binds the port and starts serving requests. */
@@ -163,7 +232,8 @@ public final class ServidorWeb {
     private List<HttpContext> registrarContextosAdmin(HttpServer destino) {
         List<HttpContext> contextos = List.of(
                 destino.createContext(RUTA_ADMIN, new ManejadorAdmin(directorioFrontend)),
-                destino.createContext(RUTA_API_ADMIN, new ManejadorApiAdmin(autenticacion, repositorioPanel)));
+                destino.createContext(RUTA_API_ADMIN, new ManejadorApiAdmin(autenticacion, repositorioPanel,
+                        repositorioCatalogo, lanzadorConsola, esDireccionLocal, servicioStock)));
         for (HttpContext contexto : contextos) {
             contexto.getFilters().addAll(filtrosAdmin);
         }
