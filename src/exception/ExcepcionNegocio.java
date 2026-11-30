@@ -22,6 +22,11 @@ public class ExcepcionNegocio extends Exception {
     // Versión de serialización: Exception implementa Serializable.
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Crea la excepción con el mensaje legible para el usuario.
+     *
+     * @param mensaje mensaje para el usuario
+     */
     // Constructor que recibe el mensaje legible para el usuario.
     public ExcepcionNegocio(String mensaje) {
         // [Herencia] delega en el constructor de Exception, que guarda el mensaje (getMessage()).

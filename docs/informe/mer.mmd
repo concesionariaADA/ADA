@@ -1,0 +1,156 @@
+erDiagram
+    %% MER de la base ADA, derivado estrictamente de db/init/01_esquema_inicial.sql
+    %% (PostgreSQL 17). 15 tablas. Las claves foraneas compuestas se marcan FK en cada columna.
+
+    tipo_vehiculo {
+        smallint id PK "1 AUTOMOVIL, 2 CAMIONETA, 3 MOTOCICLETA"
+        varchar nombre UK "CHECK IN AUTOMOVIL, CAMIONETA, MOTOCICLETA"
+        varchar tipo_vpic "car, truck, motorcycle"
+    }
+
+    marca {
+        integer id PK "IDENTITY"
+        integer make_id_vpic UK "MakeId vPIC, nullable"
+        varchar nombre "NOT NULL"
+        boolean habilitada "DEFAULT false, CHECK NOT habilitada OR logo_ruta IS NOT NULL"
+        varchar logo_ruta
+        boolean baja "DEFAULT false, baja logica"
+    }
+
+    marca_tipo_vehiculo {
+        integer marca_id PK,FK "ref marca.id"
+        smallint tipo_vehiculo_id PK,FK "ref tipo_vehiculo.id"
+    }
+
+    modelo {
+        integer id PK,UK "IDENTITY; UK compuesta (id, tipo_vehiculo_id)"
+        integer model_id_vpic UK "UK (marca_id, tipo_vehiculo_id, model_id_vpic)"
+        varchar nombre "NOT NULL"
+        integer marca_id FK,UK "FK compuesta a marca_tipo_vehiculo"
+        smallint tipo_vehiculo_id FK,UK "FK compuesta a marca_tipo_vehiculo"
+        boolean baja "DEFAULT false"
+    }
+
+    unidad {
+        bigint id PK,UK "IDENTITY; UK compuesta (id, tipo_vehiculo_id)"
+        varchar numero_serie UK "NOT NULL, RN01"
+        varchar numero_motor UK "nullable, RN01"
+        integer modelo_id FK "FK compuesta (modelo_id, tipo_vehiculo_id) a modelo"
+        smallint tipo_vehiculo_id FK,UK "FK compuesta a modelo"
+        smallint anio "NOT NULL"
+        varchar color "NOT NULL"
+        integer kilometraje "CHECK NUEVA = 0, USADA > 0"
+        numeric precio "numeric 12,2, CHECK > 0"
+        varchar condicion "CHECK NUEVA, USADA"
+        varchar estado "CHECK DISPONIBLE, RESERVADA, VENDIDA, FUERA_DE_EXHIBICION"
+        text descripcion
+        boolean baja "DEFAULT false"
+    }
+
+    automovil {
+        bigint unidad_id PK,FK "FK compuesta a unidad"
+        smallint tipo_vehiculo_id FK "DEFAULT 1, CHECK = 1"
+        varchar transmision "CHECK AUTOMATICA, MECANICA"
+        varchar carroceria "D11"
+    }
+
+    camioneta {
+        bigint unidad_id PK,FK "FK compuesta a unidad"
+        smallint tipo_vehiculo_id FK "DEFAULT 2, CHECK = 2"
+        varchar transmision "CHECK AUTOMATICA, MECANICA"
+        varchar cabina "D11"
+        varchar traccion "CHECK 4x2, 4x4"
+    }
+
+    motocicleta {
+        bigint unidad_id PK,FK "FK compuesta a unidad"
+        smallint tipo_vehiculo_id FK "DEFAULT 3, CHECK = 3"
+        integer cilindrada "cc, CHECK > 0"
+        varchar categoria_uso "D11"
+        varchar transmision "CHECK AUTOMATICA, MECANICA"
+    }
+
+    imagen_unidad {
+        bigint id PK "IDENTITY"
+        bigint unidad_id FK "ref unidad.id"
+        varchar ruta "NOT NULL"
+        smallint orden "DEFAULT 1"
+    }
+
+    empleado {
+        integer id PK "IDENTITY"
+        varchar legajo UK "NOT NULL, RN21"
+        varchar nombre "NOT NULL"
+        varchar apellido "NOT NULL"
+        varchar funcion "CHECK VENTA, ADMINISTRATIVA"
+        varchar nombre_usuario UK "obligatorio si ADMINISTRATIVA"
+        varchar hash_contrasena "nulo junto con nombre_usuario"
+        boolean baja "DEFAULT false"
+    }
+
+    cliente {
+        integer id PK "IDENTITY"
+        varchar cuil UK "NOT NULL, RN14"
+        varchar nombre "NOT NULL"
+        varchar apellido "NOT NULL"
+        varchar telefono
+        varchar email
+        boolean baja "DEFAULT false"
+    }
+
+    atencion {
+        bigint id PK "IDENTITY"
+        integer cliente_id FK "ref cliente.id"
+        integer empleado_id FK "ref empleado.id"
+        timestamp fecha_hora "DEFAULT now()"
+        text detalle
+    }
+
+    venta {
+        bigint id PK "IDENTITY"
+        integer empleado_id FK "vendedor, RN05"
+        integer cliente_id FK "ref cliente.id"
+        bigint unidad_vendida_id FK "indice unico parcial si CONFIRMADA"
+        bigint unidad_recibida_id FK "parte de pago, indice unico parcial si CONFIRMADA"
+        numeric importe_operacion "numeric 12,2, CHECK > 0"
+        numeric valor_reconocido "numeric 12,2, CHECK > 0"
+        numeric precio_final "GENERATED importe_operacion - COALESCE valor_reconocido 0, CHECK > 0"
+        numeric comision "numeric 12,2, CHECK > 0, D06"
+        varchar estado "DEFAULT EN_NEGOCIACION; CHECK EN_NEGOCIACION, CONFIRMADA, CANCELADA"
+        timestamp fecha_hora "DEFAULT now()"
+    }
+
+    certificado_venta {
+        bigint id PK "IDENTITY"
+        bigint venta_id FK,UK "un certificado por venta, RN25"
+        varchar numero UK "NOT NULL, D09"
+        timestamp fecha_emision "DEFAULT now()"
+    }
+
+    auditoria {
+        bigint id PK "IDENTITY"
+        timestamp fecha_hora "DEFAULT now()"
+        integer empleado_id FK "ref empleado.id"
+        varchar entidad "NOT NULL"
+        bigint entidad_id "NOT NULL, sin FK (referencia generica)"
+        varchar accion "CHECK CAMBIO_PRECIO, CAMBIO_ESTADO, CONFIRMA, CANCELA"
+        text valor_anterior
+        text valor_nuevo
+    }
+
+    tipo_vehiculo ||--o{ marca_tipo_vehiculo : "se ofrece en"
+    marca ||--o{ marca_tipo_vehiculo : "ofrece"
+    marca_tipo_vehiculo ||--o{ modelo : "agrupa (FK compuesta)"
+    modelo ||--o{ unidad : "es modelo de (FK compuesta con tipo)"
+    unidad ||--o| automovil : "subtipo auto (tipo 1)"
+    unidad ||--o| camioneta : "subtipo camioneta (tipo 2)"
+    unidad ||--o| motocicleta : "subtipo moto (tipo 3)"
+    unidad ||--o{ imagen_unidad : "tiene"
+    cliente ||--o{ atencion : "recibe"
+    empleado ||--o{ atencion : "atiende"
+    empleado ||--o{ venta : "gestiona"
+    cliente ||--o{ venta : "compra"
+    unidad ||--o{ venta : "vendida en"
+    unidad |o--o{ venta : "recibida como parte de pago"
+    venta ||--o| certificado_venta : "emite"
+    empleado ||--o{ auditoria : "registra"

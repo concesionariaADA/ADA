@@ -30,8 +30,10 @@ public class Motocicleta extends Vehiculo {
     // Versión de serialización (Vehiculo implementa Serializable).
     private static final long serialVersionUID = 1L;
 
+    /** Estilo de la motocicleta. */
     // Estilo de la moto (calle, deportiva o scooter); atributo propio.
     private EstiloMotocicleta estilo;
+    /** Cilindrada en cc; {@code null} mientras no se cargó. */
     // [Wrapper] cilindrada en cc; Integer admite null mientras no se cargó.
     private Integer cilindrada;
 
@@ -69,6 +71,7 @@ public class Motocicleta extends Vehiculo {
     /**
      * Valida la cilindrada: un entero positivo (RN22).
      *
+     * @param cilindrada cilindrada en cc a validar
      * @throws DatoInvalidoException si falta o no es positiva
      */
     // Método estático: se puede usar sin tener una Motocicleta (por ejemplo, desde la consola).
@@ -80,25 +83,44 @@ public class Motocicleta extends Vehiculo {
         }
     }
 
+    /**
+     * Devuelve el estilo de la motocicleta.
+     *
+     * @return el estilo, o {@code null} si no se cargó
+     */
     // [JavaBean] getter del estilo.
     public EstiloMotocicleta getEstilo() {
         // Devuelve el estilo.
         return estilo;
     }
 
+    /**
+     * Asigna el estilo sin validarlo.
+     *
+     * @param estilo estilo a asignar
+     */
     // [JavaBean] setter del estilo.
     public void setEstilo(EstiloMotocicleta estilo) {
         // Asigna el estilo recibido al atributo.
         this.estilo = estilo;
     }
 
-    /** Cilindrada en cc (RN22: entero positivo). */
+    /**
+     * Cilindrada en cc (RN22: entero positivo).
+     *
+     * @return cilindrada en cc, o {@code null} si no se cargó
+     */
     // [JavaBean] getter de la cilindrada.
     public Integer getCilindrada() {
         // Devuelve la cilindrada (puede ser null).
         return cilindrada;
     }
 
+    /**
+     * Asigna la cilindrada sin validarla.
+     *
+     * @param cilindrada cilindrada en cc a asignar
+     */
     // [JavaBean] setter de la cilindrada.
     public void setCilindrada(Integer cilindrada) {
         // Asigna la cilindrada recibida al atributo.

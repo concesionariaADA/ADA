@@ -11,12 +11,16 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum EstadoUnidad implements Descriptible {
 
+    /** En stock y a la venta. */
     // La unidad está en stock y se puede vender.
     DISPONIBLE("Disponible"),
+    /** Reservada por un cliente. */
     // La unidad está reservada por un cliente.
     RESERVADA("Reservada"),
+    /** Ya vendida. */
     // La unidad ya fue vendida.
     VENDIDA("Vendida"),
+    /** No se muestra al público. */
     // La unidad no se muestra al público.
     FUERA_DE_EXHIBICION("Fuera de exhibición");
 

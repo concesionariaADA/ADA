@@ -58,6 +58,13 @@ public final class Main {
     private Main() {
     }
 
+    /**
+     * Arranca la aplicación: arma los servicios y repositorios, configura el servidor web, lo
+     * inicia y registra su detención ordenada al cerrar la JVM.
+     *
+     * @param args argumentos de la línea de comandos (no se usan)
+     * @throws IOException si no se puede iniciar el servidor web
+     */
     // Método de arranque que invoca la JVM; propaga IOException si el puerto no se puede abrir.
     public static void main(String[] args) throws IOException {
         // Crea el servicio de autenticación con el repositorio de credenciales (JDBC)

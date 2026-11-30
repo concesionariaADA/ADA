@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><title>ADA Concesionaria Multimarcas</title></head>
+<body>
+<p>Documentación del código de ADA Concesionaria Multimarcas (Trabajo Final Integrador,
+Programación II, UTN FRRe): sistema de stock de automóviles, camionetas y motocicletas, nuevos
+y usados, con menú de consola y administración web sobre PostgreSQL.</p>
+
+<h1>Diagrama de clases UML</h1>
+<p>El diagrama de clases, verificado contra este código, se puede abrir como dibujo:</p>
+<ul>
+  <li><a href="../uml/uml-clases.pdf">uml-clases.pdf</a>: los cuatro diagramas juntos, para imprimir o entregar.</li>
+  <li><a href="../uml/01-dominio.svg">1. Dominio</a> (paquete <code>modelo</code>): <code>Vehiculo</code>, sus subclases, interfaces y enums.</li>
+  <li><a href="../uml/02-excepciones.svg">2. Excepciones</a> (paquete <code>exception</code>).</li>
+  <li><a href="../uml/03-capas.svg">3. Capas</a>: consola, servicio, persistencia y PostgreSQL.</li>
+  <li><a href="../uml/04-arquitectura.svg">4. Arquitectura completa</a>: <code>main</code>, <code>web</code>, <code>empleados</code> y <code>catalogo</code>.</li>
+</ul>
+
+<h1>Puntos de entrada</h1>
+<ul>
+  <li>{@link main.Main}: servidor web (inicio público y <code>/admin</code>).</li>
+  <li>{@link consola.AppConsola}: menú de consola del stock.</li>
+</ul>
+
+<h1>Etiquetas de los comentarios</h1>
+<p>Los comentarios marcan los conceptos del TPI entre corchetes, por ejemplo
+<code>[Clase abstracta]</code>, <code>[Herencia]</code>, <code>[Polimorfismo]</code>,
+<code>[JavaBean]</code>, <code>[POJO]</code>, <code>[Interfaz]</code>, <code>[Genéricos]</code>,
+<code>[Wrapper]</code>, <code>[Colecciones]</code> y <code>[Patrón de diseño: ...]</code>.</p>
+</body>
+</html>

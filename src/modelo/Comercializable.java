@@ -18,11 +18,19 @@ import java.math.BigDecimal;
 // [Interfaz] declaración de la interfaz pública.
 public interface Comercializable {
 
-    /** Precio de venta (RN15: mayor a cero). */
+    /**
+     * Precio de venta (RN15: mayor a cero).
+     *
+     * @return precio de venta
+     */
     // Método abstracto (implícitamente public abstract): cada implementación devuelve su precio.
     BigDecimal getPrecio();
 
-    /** Indica si se puede vender ahora. */
+    /**
+     * Indica si se puede vender ahora.
+     *
+     * @return {@code true} si se puede vender ahora
+     */
     // Método abstracto: cada implementación decide si está a la venta.
     boolean estaALaVenta();
 }

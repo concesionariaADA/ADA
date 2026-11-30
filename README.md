@@ -90,14 +90,13 @@ Pide la contraseña dos veces (mínimo 8 caracteres) y la guarda cifrada. La ses
 
 ### Menú de consola (TFI)
 
-El menú de consola del Trabajo Final Integrador gestiona solo el stock de vehículos: listar, alta, buscar por marca, modificar, baja y resumen por tipo. Usa la misma base del `.env` que la web, así que lo que se carga desde la consola queda en la base que usa el `/admin`. El diagrama de clases y el detalle de los ejes del TFI están en [docs/uml-clases.md](docs/uml-clases.md).
+El menú de consola del Trabajo Final Integrador gestiona solo el stock de vehículos: listar, alta, buscar por marca, modificar, baja y resumen por tipo. Usa la misma base del `.env` que la web, así que lo que se carga desde la consola queda en la base que usa el `/admin`. El diagrama de clases y el detalle de los ejes del TFI están en [docs/uml-clases.md](docs/uml-clases.md) (ver [Diagrama de clases UML](#diagrama-de-clases-uml)).
 
 - **Directo desde una terminal** (Windows), con la base levantada y después de compilar (paso 2):
   ```
-  chcp 65001
   java -cp "target/classes;target/dependency/*" consola.AppConsola
   ```
-  `chcp 65001` pone la terminal en UTF-8 para que se vean bien los acentos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" consola.AppConsola`.
+  El menú se escribe sin tildes (clase `SalidaSinTildes`), así se ve bien en el `cmd` sin cambiar la página de códigos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" consola.AppConsola`.
 - **Desde el `/admin`**: en el menú lateral, sección VEHÍCULOS, entrar a **Menú consola** y apretar **Abrir menú de consola**. Abre una ventana de terminal con el menú en la PC donde corre el servidor. Solo funciona desde esa misma PC y en Windows.
 
 ### Estructura del código
@@ -111,21 +110,35 @@ src/
   exception/     excepciones propias (ExcepcionNegocio y sus subclases, PersistenciaException, ...)
   servicio/      reglas de negocio (ServicioStock, ServicioEmpleados)
   persistencia/  RepositorioGenerico<T, ID> y los repositorios JDBC, conexión a la base
-  consola/       menú de consola del TFI (AppConsola, MenuConsola)
+  consola/       menú de consola del TFI (AppConsola, MenuConsola, SalidaSinTildes)
   empleados/     empleados, credenciales y alta del primer administrador
   catalogo/      marcas, modelos y catálogo público
   web/           servidor HTTP, /admin, API, sesiones y panel
 test/            pruebas JUnit, en la misma carpeta/paquete que la clase que prueban
 ```
 
+### Diagrama de clases UML
+
+El diagrama de clases (eje 13 del TFI) está verificado contra el código y se abre como dibujo, sin leer Mermaid:
+
+- **[docs/uml/uml-clases.pdf](docs/uml/uml-clases.pdf)**: los cuatro diagramas juntos, para imprimir o entregar.
+- Cada diagrama en SVG (nítido, se puede ampliar) y PNG:
+  [1. Dominio](docs/uml/01-dominio.svg) ([PNG](docs/uml/01-dominio.png)),
+  [2. Excepciones](docs/uml/02-excepciones.svg) ([PNG](docs/uml/02-excepciones.png)),
+  [3. Capas](docs/uml/03-capas.svg) ([PNG](docs/uml/03-capas.png)),
+  [4. Arquitectura completa](docs/uml/04-arquitectura.svg) ([PNG](docs/uml/04-arquitectura.png)).
+- La fuente es [docs/uml-clases.md](docs/uml-clases.md) (Mermaid), con notas y la tabla de ejes del TFI. Si cambia, las imágenes se regeneran con [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) (`npx @mermaid-js/mermaid-cli -i <diagrama>.mmd -o docs/uml/<diagrama>.svg`).
+
+![Diagrama de dominio](docs/uml/01-dominio.png)
+
 ### Documentación del código (JavaDoc)
 
 Todo el código tiene JavaDoc y comentarios internos en español. Las etiquetas entre corchetes señalan los conceptos del TPI: `[Clase abstracta]`, `[Herencia]`, `[Polimorfismo]`, `[JavaBean]`, `[POJO]`, `[Interfaz]`, `[Enum]`, `[Genéricos]`, `[Excepción propia]`, `[Wrapper]`, `[Colecciones]`, `[Capa de negocio]`, `[Capa de datos]`, `[Patrón de diseño: ...]`. En `main`, `exception`, `modelo` y `persistencia/ConexionBaseDatos.java` cada línea de código está comentada.
 
-El sitio HTML está en `docs/javadoc/index.html`. Para regenerarlo (después de `mvn -q compile dependency:copy-dependencies -DincludeScope=runtime`):
+El sitio HTML está en `docs/javadoc/index.html`; su página principal (`src/overview.html`) tiene accesos directos al diagrama UML. Para regenerarlo (después de `mvn -q compile dependency:copy-dependencies -DincludeScope=runtime`):
 
 ```
-javadoc -encoding UTF-8 -charset UTF-8 -docencoding UTF-8 -package -quiet -Xdoclint:all,-missing -d docs/javadoc -cp "target/dependency/*" -sourcepath src main modelo exception servicio persistencia consola empleados catalogo web
+javadoc -encoding UTF-8 -charset UTF-8 -docencoding UTF-8 -package -quiet -Xdoclint:all,-missing -overview src/overview.html -d docs/javadoc -cp "target/dependency/*" -sourcepath src -windowtitle "ADA Concesionaria - JavaDoc" -doctitle "ADA Concesionaria Multimarcas - Documentación del código (TPI Programación II)" main modelo exception servicio persistencia consola empleados catalogo web
 ```
 
 ### Pruebas

@@ -14,9 +14,16 @@ public class DatoInvalidoException extends ExcepcionNegocio {
     // Versión de serialización de la excepción.
     private static final long serialVersionUID = 1L;
 
+    /** Nombre del atributo que falló la validación. */
     // Nombre del atributo que falló la validación; final: no cambia una vez creado.
     private final String campo;
 
+    /**
+     * Crea la excepción con el campo que falló y el mensaje para el usuario.
+     *
+     * @param campo nombre del atributo que falló la validación
+     * @param mensaje mensaje legible para el usuario
+     */
     // Constructor: recibe el campo con error y el mensaje para el usuario.
     public DatoInvalidoException(String campo, String mensaje) {
         // [Herencia] pasa el mensaje al constructor de ExcepcionNegocio.
@@ -25,7 +32,11 @@ public class DatoInvalidoException extends ExcepcionNegocio {
         this.campo = campo;
     }
 
-    /** Nombre del atributo que falló, por ejemplo "precio". */
+    /**
+     * Nombre del atributo que falló, por ejemplo "precio".
+     *
+     * @return nombre del atributo con error
+     */
     public String getCampo() {
         // Devuelve el campo guardado en el constructor.
         return campo;

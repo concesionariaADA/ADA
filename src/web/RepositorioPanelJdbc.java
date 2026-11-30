@@ -16,6 +16,10 @@ import java.sql.SQLException;
  */
 public final class RepositorioPanelJdbc implements RepositorioPanel {
 
+    /** Crea el repositorio; la conexión se abre en cada operación. */
+    public RepositorioPanelJdbc() {
+    }
+
     /**
      * Un único {@code SELECT} sin {@code FROM} que devuelve una fila con seis subconsultas
      * {@code count(*)}, una por contador; las unidades, clientes y empleados excluyen las bajas

@@ -67,13 +67,23 @@ public final class ConexionBaseDatos {
     private ConexionBaseDatos() {
     }
 
-    /** Devuelve una conexión nueva; quien llama debe cerrarla. */
+    /**
+     * Devuelve una conexión nueva; quien llama debe cerrarla.
+     *
+     * @return conexión abierta a la base de datos configurada
+     * @throws SQLException si no se puede abrir la conexión
+     */
     // [Patrón de diseño: Factory Method estático] fabrica una Connection; propaga SQLException si la base falla.
     public static Connection obtenerConexion() throws SQLException {
         // DriverManager abre la conexión con la URL armada, el usuario y la contraseña leídos del .env.
         return DriverManager.getConnection(obtenerUrl(), leer("POSTGRES_USER"), leer("POSTGRES_PASSWORD"));
     }
 
+    /**
+     * Arma la URL JDBC con el host, el puerto y la base leídos de la configuración.
+     *
+     * @return URL JDBC, por ejemplo {@code jdbc:postgresql://localhost:5432/nombre_base}
+     */
     // Arma la URL JDBC; visibilidad de paquete (sin modificador): solo accesible desde el paquete persistencia.
     static String obtenerUrl() {
         // Concatena protocolo jdbc:postgresql, host y puerto...

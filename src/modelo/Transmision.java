@@ -10,8 +10,10 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum Transmision implements Descriptible {
 
+    /** Caja automática. */
     // Caja automática.
     AUTOMATICA("Automática"),
+    /** Caja manual (mecánica). */
     // Caja manual (mecánica).
     MECANICA("Mecánica");
 
