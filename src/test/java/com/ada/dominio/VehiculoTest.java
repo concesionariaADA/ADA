@@ -85,9 +85,10 @@ class VehiculoTest {
 
     @Test
     void toStringMuestraLosDatosDelTpi() {
-        Automovil auto = automovil("VIN1");
+        // S10: the line starts with the serial number, never with the internal id.
+        Automovil auto = automovil("8AJBA3CD1N1234567");
         auto.setId(3L);
-        assertEquals("#3 Automóvil Toyota Corolla 2024, Blanco, Nueva 0 km, $ 25000000.00"
+        assertEquals("8AJBA3CD1N1234567 Automóvil Toyota Corolla 2024, Blanco, Nueva 0 km, $ 25000000.00"
                 + " [Disponible] - Carrocería: Sedán", auto.toString());
     }
 

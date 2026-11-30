@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,6 +76,12 @@ class ServicioStockTest {
         public List<Vehiculo> buscarPorMarca(String texto) {
             return activos.values().stream()
                     .filter(v -> v.getMarca().toLowerCase().contains(texto.toLowerCase())).toList();
+        }
+
+        @Override
+        public Optional<Vehiculo> buscarPorNumeroSerie(String numeroSerie) {
+            return activos.values().stream()
+                    .filter(v -> v.getNumeroSerie().equalsIgnoreCase(numeroSerie.trim())).findFirst();
         }
 
         @Override
@@ -207,6 +214,23 @@ class ServicioStockTest {
     }
 
     @Test
+    void verificarNumeroSerieDisponibleIgnoraMayusculasYExcluyeElPropioRn01() throws Exception {
+        Vehiculo auto = servicio.registrar(auto("8AJBA3CD1N1234567"));
+        VehiculoDuplicadoException e = assertThrows(VehiculoDuplicadoException.class,
+                () -> servicio.verificarNumeroSerieDisponible(" 8ajba3cd1n1234567 ", null));
+        assertEquals("Ya existe un vehículo con número de serie 8AJBA3CD1N1234567.", e.getMessage());
+        assertEquals("8AJBA3CD1N1234567", e.getNumeroSerie());
+        assertDoesNotThrow(() -> servicio.verificarNumeroSerieDisponible("8ajba3cd1n1234567", auto.getId()));
+        assertDoesNotThrow(() -> servicio.verificarNumeroSerieDisponible("8AJBA3CD1N7654321", null));
+
+        // A deleted vehicle keeps its serial number taken (RN01).
+        servicio.darDeBaja(auto.getId());
+        assertThrows(VehiculoDuplicadoException.class,
+                () -> servicio.verificarNumeroSerieDisponible("8AJBA3CD1N1234567", null));
+        assertEquals(1, repositorio.guardados);
+    }
+
+    @Test
     void buscarPorIdYDarDeBajaInformanSiNoExiste() throws Exception {
         assertThrows(VehiculoNoEncontradoException.class, () -> servicio.buscarPorId(8L));
         Vehiculo moto = servicio.registrar(moto("CUADRO-1"));
@@ -215,6 +239,43 @@ class ServicioStockTest {
         assertEquals("No existe un vehículo con id " + moto.getId() + ".",
                 assertThrows(VehiculoNoEncontradoException.class,
                         () -> servicio.darDeBaja(moto.getId())).getMessage());
+    }
+
+    @Test
+    void buscarPorNumeroSerieIgnoraMayusculasYEspaciosYSoloEncuentraActivos() throws Exception {
+        Vehiculo auto = servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo moto = servicio.registrar(moto("CUADRO-1"));
+
+        assertEquals(auto, servicio.buscarPorNumeroSerie(" 8ajba3cd1n1234567 "));
+        assertEquals(auto.getId(), servicio.buscarPorNumeroSerie("8AJBA3CD1N1234567").getId());
+        assertEquals(moto, servicio.buscarPorNumeroSerie("cuadro-1"));
+
+        VehiculoNoEncontradoException e = assertThrows(VehiculoNoEncontradoException.class,
+                () -> servicio.buscarPorNumeroSerie(" xyz-9 "));
+        assertEquals("No existe un vehículo con número de serie XYZ-9.", e.getMessage());
+        assertEquals("XYZ-9", e.getNumeroSerie());
+
+        // A deleted vehicle is not found any more.
+        servicio.darDeBaja(moto.getId());
+        assertEquals("No existe un vehículo con número de serie CUADRO-1.",
+                assertThrows(VehiculoNoEncontradoException.class,
+                        () -> servicio.buscarPorNumeroSerie("CUADRO-1")).getMessage());
+
+        for (String vacio : new String[]{"", "   ", null}) {
+            DatoInvalidoException invalido = assertThrows(DatoInvalidoException.class,
+                    () -> servicio.buscarPorNumeroSerie(vacio));
+            assertEquals("El número de serie es obligatorio.", invalido.getMessage());
+            assertEquals("numeroSerie", invalido.getCampo());
+        }
+        assertEquals(2, repositorio.guardados);
+    }
+
+    @Test
+    void noEncontradoPorIdConservaSuMensaje() {
+        VehiculoNoEncontradoException e = assertThrows(VehiculoNoEncontradoException.class,
+                () -> servicio.buscarPorId(8L));
+        assertEquals("No existe un vehículo con id 8.", e.getMessage());
+        assertEquals(8L, e.getId());
     }
 
     @Test
@@ -235,6 +296,67 @@ class ServicioStockTest {
         assertEquals(List.of(TipoVehiculo.AUTOMOVIL, TipoVehiculo.CAMIONETA, TipoVehiculo.MOTOCICLETA),
                 List.copyOf(conteo.keySet()));
         assertEquals(List.of(2L, 0L, 1L), List.copyOf(conteo.values()));
+    }
+
+    @Test
+    void contarPorCondicionIncluyeTodasLasCondicionesEnOrdenYSoloLosActivos() throws Exception {
+        Map<Condicion, Long> vacio = servicio.contarPorCondicion();
+        assertEquals(List.of(Condicion.NUEVA, Condicion.USADA), List.copyOf(vacio.keySet()));
+        assertEquals(List.of(0L, 0L), List.copyOf(vacio.values()));
+
+        servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo borrado = servicio.registrar(auto("8AJBA3CD1N7654321"));
+        servicio.registrar(moto("CUADRO-1"));
+        servicio.registrar(moto("CUADRO-2"));
+        servicio.darDeBaja(borrado.getId());
+        Map<Condicion, Long> conteo = servicio.contarPorCondicion();
+        assertEquals(List.of(Condicion.NUEVA, Condicion.USADA), List.copyOf(conteo.keySet()));
+        assertEquals(List.of(1L, 2L), List.copyOf(conteo.values()));
+    }
+
+    @Test
+    void contarPorEstadoIncluyeTodosLosEstadosEnOrdenYSoloLosActivos() throws Exception {
+        List<EstadoUnidad> orden = List.of(EstadoUnidad.DISPONIBLE, EstadoUnidad.RESERVADA, EstadoUnidad.VENDIDA,
+                EstadoUnidad.FUERA_DE_EXHIBICION);
+        Map<EstadoUnidad, Long> vacio = servicio.contarPorEstado();
+        assertEquals(orden, List.copyOf(vacio.keySet()));
+        assertEquals(List.of(0L, 0L, 0L, 0L), List.copyOf(vacio.values()));
+
+        servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo borrado = auto("8AJBA3CD1N7654321");
+        borrado.setEstado(EstadoUnidad.VENDIDA);
+        servicio.registrar(borrado);
+        Motocicleta reservada = moto("CUADRO-1");
+        reservada.setEstado(EstadoUnidad.RESERVADA);
+        servicio.registrar(reservada);
+        Motocicleta fuera = moto("CUADRO-2");
+        fuera.setEstado(EstadoUnidad.FUERA_DE_EXHIBICION);
+        servicio.registrar(fuera);
+        Motocicleta otraFuera = moto("CUADRO-3");
+        otraFuera.setEstado(EstadoUnidad.FUERA_DE_EXHIBICION);
+        servicio.registrar(otraFuera);
+        servicio.darDeBaja(borrado.getId());
+        Map<EstadoUnidad, Long> conteo = servicio.contarPorEstado();
+        assertEquals(orden, List.copyOf(conteo.keySet()));
+        assertEquals(List.of(1L, 1L, 0L, 2L), List.copyOf(conteo.values()));
+    }
+
+    @Test
+    void listarPorTipoDevuelveSoloLosActivosDelTipoEnOrden() throws Exception {
+        Vehiculo primero = servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo moto = servicio.registrar(moto("CUADRO-1"));
+        Vehiculo segundo = servicio.registrar(auto("8AJBA3CD1N7654321"));
+
+        assertEquals(List.of(primero, segundo), servicio.listarPorTipo(TipoVehiculo.AUTOMOVIL));
+        assertEquals(List.of(moto), servicio.listarPorTipo(TipoVehiculo.MOTOCICLETA));
+        assertTrue(servicio.listarPorTipo(TipoVehiculo.CAMIONETA).isEmpty());
+
+        // A deleted vehicle is not listed any more.
+        servicio.darDeBaja(moto.getId());
+        assertTrue(servicio.listarPorTipo(TipoVehiculo.MOTOCICLETA).isEmpty());
+        assertEquals(List.of(primero, segundo), servicio.listarPorTipo(TipoVehiculo.AUTOMOVIL));
+        assertThrows(NullPointerException.class, () -> servicio.listarPorTipo(null));
+        assertEquals(3, repositorio.guardados);
     }
 
     @Test

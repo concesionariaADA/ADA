@@ -5,8 +5,17 @@ import com.ada.catalogo.Marca;
 import com.ada.catalogo.Modelo;
 import com.ada.catalogo.RepositorioCatalogo;
 import com.ada.catalogo.TipoVehiculo;
+import com.ada.dominio.Automovil;
+import com.ada.dominio.Camioneta;
+import com.ada.dominio.Condicion;
+import com.ada.dominio.Descriptible;
+import com.ada.dominio.EstadoUnidad;
+import com.ada.dominio.Motocicleta;
+import com.ada.dominio.Vehiculo;
 import com.ada.panel.RepositorioPanel;
 import com.ada.panel.ResumenPanel;
+import com.ada.persistencia.PersistenciaException;
+import com.ada.servicio.ServicioStock;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
@@ -47,6 +56,18 @@ import java.util.function.Predicate;
  *       the server PC (T6, S8), only when a {@link LanzadorConsola} is given: 200
  *       {@code {"ok":true}}, 403 when the remote address is not loopback, 501 when the OS is
  *       not supported and 500 when the launch fails, each with an {@code error} message.</li>
+ *   <li>{@code GET /api/admin/vehiculos?tipo=AUTOMOVIL|CAMIONETA|MOTOCICLETA} — read-only list
+ *       of the active vehicles of that type (S11), only when a {@link ServicioStock} is given:
+ *       a JSON array with the fields of every vehicle plus those of its type, enums as their
+ *       descriptions and never the internal id; 400 with an {@code error} message when the type
+ *       is missing or invalid, 500 {@code {"ok":false}} on a database error.</li>
+ *   <li>{@code GET /api/admin/condiciones} — read-only list of the unit conditions (S12), only
+ *       when a {@link ServicioStock} is given: a JSON array with codigo, descripcion,
+ *       reglaKilometraje and the number of active vehicles of each one; 500
+ *       {@code {"ok":false}} on a database error.</li>
+ *   <li>{@code GET /api/admin/estados} — read-only list of the unit states (S13), only when a
+ *       {@link ServicioStock} is given: a JSON array with codigo, descripcion and the number of
+ *       active vehicles of each one; 500 {@code {"ok":false}} on a database error.</li>
  * </ul>
  * Any other path answers 404 JSON. Without a {@link ServicioAutenticacion} every path
  * answers 404. Passwords are never logged.
@@ -61,10 +82,17 @@ final class ManejadorApiAdmin implements HttpHandler {
     static final String RUTA_TIPOS_VEHICULO = "/api/admin/tipos-vehiculo";
     static final String RUTA_MODELOS = "/api/admin/modelos";
     static final String RUTA_CONSOLA = "/api/admin/consola";
+    static final String RUTA_VEHICULOS = "/api/admin/vehiculos";
+    static final String RUTA_CONDICIONES = "/api/admin/condiciones";
+    static final String RUTA_ESTADOS = "/api/admin/estados";
 
     static final String ERROR_CONSOLA_REMOTA = "El menú de consola solo se abre desde la PC del servidor.";
     static final String ERROR_CONSOLA_SISTEMA = "El menú de consola solo se abre en Windows.";
     static final String ERROR_CONSOLA_LANZAR = "No se pudo abrir el menú de consola.";
+    static final String ERROR_TIPO_FALTANTE =
+            "Indique el tipo de vehículo: AUTOMOVIL, CAMIONETA o MOTOCICLETA.";
+    static final String ERROR_TIPO_INVALIDO =
+            "Tipo de vehículo inválido. Use AUTOMOVIL, CAMIONETA o MOTOCICLETA.";
 
     /** Largest login body accepted, in bytes. */
     static final int CUERPO_MAXIMO = 4096;
@@ -78,6 +106,7 @@ final class ManejadorApiAdmin implements HttpHandler {
     private final RepositorioCatalogo repositorioCatalogo;
     private final LanzadorConsola lanzadorConsola;
     private final Predicate<InetAddress> esDireccionLocal;
+    private final ServicioStock servicioStock;
 
     /** @param autenticacion login service, or null for no endpoints (all 404) */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion) {
@@ -112,11 +141,26 @@ final class ManejadorApiAdmin implements HttpHandler {
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
                       Predicate<InetAddress> esDireccionLocal) {
+        this(autenticacion, repositorioPanel, repositorioCatalogo, lanzadorConsola, esDireccionLocal, null);
+    }
+
+    /**
+     * @param autenticacion       login service, or null for no endpoints (all 404)
+     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
+     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
+     * @param servicioStock       stock business layer, or null for no vehicle endpoint (404)
+     */
+    ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
+                      RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
+                      Predicate<InetAddress> esDireccionLocal, ServicioStock servicioStock) {
         this.autenticacion = autenticacion;
         this.repositorioPanel = repositorioPanel;
         this.repositorioCatalogo = repositorioCatalogo;
         this.lanzadorConsola = lanzadorConsola;
         this.esDireccionLocal = esDireccionLocal;
+        this.servicioStock = servicioStock;
     }
 
     @Override
@@ -143,6 +187,12 @@ final class ManejadorApiAdmin implements HttpHandler {
                 consultarLista(intercambio, "models", () -> jsonModelos(repositorioCatalogo.listarModelos()));
             } else if (RUTA_CONSOLA.equals(ruta) && lanzadorConsola != null) {
                 abrirConsola(intercambio);
+            } else if (RUTA_VEHICULOS.equals(ruta) && servicioStock != null) {
+                consultarVehiculos(intercambio);
+            } else if (RUTA_CONDICIONES.equals(ruta) && servicioStock != null) {
+                consultarCondiciones(intercambio);
+            } else if (RUTA_ESTADOS.equals(ruta) && servicioStock != null) {
+                consultarEstados(intercambio);
             } else {
                 noEncontrado(intercambio);
             }
@@ -269,6 +319,162 @@ final class ManejadorApiAdmin implements HttpHandler {
             return;
         }
         Respuestas.enviarJson(intercambio, 200, OK);
+    }
+
+    /**
+     * Lists the active vehicles of the type in the {@code tipo} query parameter through the
+     * same business layer as the console menu (S11). The session was already checked by the
+     * admin filter.
+     */
+    private void consultarVehiculos(HttpExchange intercambio) throws IOException {
+        if (!soloMetodo(intercambio, "GET")) {
+            return;
+        }
+        String consulta = intercambio.getRequestURI().getRawQuery();
+        Map<String, String> parametros = leerFormulario(consulta == null ? "" : consulta);
+        if (parametros == null) {
+            enviarError(intercambio, 400, ERROR_TIPO_INVALIDO);
+            return;
+        }
+        String valor = parametros.get("tipo");
+        if (valor == null || valor.isEmpty()) {
+            enviarError(intercambio, 400, ERROR_TIPO_FALTANTE);
+            return;
+        }
+        Optional<com.ada.dominio.TipoVehiculo> tipo = Arrays.stream(com.ada.dominio.TipoVehiculo.values())
+                .filter(candidato -> candidato.name().equals(valor))
+                .findFirst();
+        if (tipo.isEmpty()) {
+            enviarError(intercambio, 400, ERROR_TIPO_INVALIDO);
+            return;
+        }
+        String json;
+        try {
+            json = jsonVehiculos(servicioStock.listarPorTipo(tipo.get()));
+        } catch (PersistenciaException | IllegalStateException e) {
+            System.err.println("Admin vehicles: " + e.getMessage());
+            Respuestas.enviarJson(intercambio, 500, RECHAZO);
+            return;
+        }
+        Respuestas.enviarJson(intercambio, 200, json);
+    }
+
+    /**
+     * Lists the unit conditions with their mileage rule and how many active vehicles have each
+     * one, through the same business layer as the console menu (S12). The session was already
+     * checked by the admin filter.
+     */
+    private void consultarCondiciones(HttpExchange intercambio) throws IOException {
+        if (!soloMetodo(intercambio, "GET")) {
+            return;
+        }
+        String json;
+        try {
+            json = jsonCondiciones(servicioStock.contarPorCondicion());
+        } catch (PersistenciaException | IllegalStateException e) {
+            System.err.println("Admin conditions: " + e.getMessage());
+            Respuestas.enviarJson(intercambio, 500, RECHAZO);
+            return;
+        }
+        Respuestas.enviarJson(intercambio, 200, json);
+    }
+
+    /** Renders the conditions, in enum order, with their mileage rule (RN17) and vehicle count. */
+    static String jsonCondiciones(Map<Condicion, Long> conteo) {
+        StringBuilder json = new StringBuilder("[");
+        for (Map.Entry<Condicion, Long> entrada : conteo.entrySet()) {
+            Condicion condicion = entrada.getKey();
+            separar(json);
+            json.append("{\"codigo\":").append(Respuestas.textoJson(condicion.name()))
+                    .append(",\"descripcion\":").append(Respuestas.textoJson(condicion.getDescripcion()))
+                    .append(",\"reglaKilometraje\":").append(Respuestas.textoJson(reglaKilometraje(condicion)))
+                    .append(",\"vehiculos\":").append(entrada.getValue()).append('}');
+        }
+        return json.append(']').toString();
+    }
+
+    /**
+     * Lists the unit states with how many active vehicles have each one, through the same
+     * business layer as the console menu (S13). The session was already checked by the admin
+     * filter.
+     */
+    private void consultarEstados(HttpExchange intercambio) throws IOException {
+        if (!soloMetodo(intercambio, "GET")) {
+            return;
+        }
+        String json;
+        try {
+            json = jsonEstados(servicioStock.contarPorEstado());
+        } catch (PersistenciaException | IllegalStateException e) {
+            System.err.println("Admin states: " + e.getMessage());
+            Respuestas.enviarJson(intercambio, 500, RECHAZO);
+            return;
+        }
+        Respuestas.enviarJson(intercambio, 200, json);
+    }
+
+    /** Renders the states, in enum order, with their vehicle count. */
+    static String jsonEstados(Map<EstadoUnidad, Long> conteo) {
+        StringBuilder json = new StringBuilder("[");
+        for (Map.Entry<EstadoUnidad, Long> entrada : conteo.entrySet()) {
+            EstadoUnidad estado = entrada.getKey();
+            separar(json);
+            json.append("{\"codigo\":").append(Respuestas.textoJson(estado.name()))
+                    .append(",\"descripcion\":").append(Respuestas.textoJson(estado.getDescripcion()))
+                    .append(",\"vehiculos\":").append(entrada.getValue()).append('}');
+        }
+        return json.append(']').toString();
+    }
+
+    /** Mileage rule of the condition (RN17): new units have 0 km, used units more. */
+    private static String reglaKilometraje(Condicion condicion) {
+        return switch (condicion) {
+            case NUEVA -> "0 km";
+            case USADA -> "Más de 0 km";
+        };
+    }
+
+    /**
+     * Renders vehicles as a JSON array: the common fields plus the ones of each type, enums as
+     * their descriptions (e.g. "Sedán", "4x4"). The internal id is never included (S10, S11).
+     */
+    static String jsonVehiculos(List<Vehiculo> vehiculos) {
+        StringBuilder json = new StringBuilder("[");
+        for (Vehiculo vehiculo : vehiculos) {
+            separar(json);
+            json.append("{\"numeroSerie\":").append(textoONulo(vehiculo.getNumeroSerie()))
+                    .append(",\"marca\":").append(textoONulo(vehiculo.getMarca()))
+                    .append(",\"modelo\":").append(textoONulo(vehiculo.getModelo()))
+                    .append(",\"anio\":").append(vehiculo.getAnio())
+                    .append(",\"color\":").append(textoONulo(vehiculo.getColor()))
+                    .append(",\"condicion\":").append(descripcion(vehiculo.getCondicion()))
+                    .append(",\"kilometraje\":").append(vehiculo.getKilometraje())
+                    .append(",\"precio\":")
+                    .append(vehiculo.getPrecio() == null ? "null" : vehiculo.getPrecio().toPlainString())
+                    .append(",\"estado\":").append(descripcion(vehiculo.getEstado()))
+                    .append(",\"transmision\":").append(descripcion(vehiculo.getTransmision()));
+            if (vehiculo instanceof Automovil auto) {
+                json.append(",\"carroceria\":").append(descripcion(auto.getCarroceria()));
+            } else if (vehiculo instanceof Camioneta camioneta) {
+                json.append(",\"cabina\":").append(descripcion(camioneta.getCabina()))
+                        .append(",\"traccion\":").append(descripcion(camioneta.getTraccion()));
+            } else if (vehiculo instanceof Motocicleta moto) {
+                json.append(",\"estilo\":").append(descripcion(moto.getEstilo()))
+                        .append(",\"cilindrada\":").append(moto.getCilindrada());
+            }
+            json.append('}');
+        }
+        return json.append(']').toString();
+    }
+
+    /** JSON string of the text, or {@code null}. */
+    private static String textoONulo(String texto) {
+        return texto == null ? "null" : Respuestas.textoJson(texto);
+    }
+
+    /** JSON string of the enum description, or {@code null}. */
+    private static String descripcion(Descriptible valor) {
+        return valor == null ? "null" : Respuestas.textoJson(valor.getDescripcion());
     }
 
     private static void enviarError(HttpExchange intercambio, int codigo, String mensaje) throws IOException {

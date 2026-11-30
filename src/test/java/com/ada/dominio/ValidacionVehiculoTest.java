@@ -135,6 +135,76 @@ class ValidacionVehiculoTest {
                 "La cilindrada debe ser un entero positivo.");
     }
 
+    private static void assertCampoInvalido(org.junit.jupiter.api.function.Executable validacion, String campo,
+                                            String mensaje) {
+        DatoInvalidoException e = assertThrows(DatoInvalidoException.class, validacion);
+        assertEquals(campo, e.getCampo());
+        assertEquals(mensaje, e.getMessage());
+    }
+
+    @Test
+    void numeroDeSerieSeValidaPorCampoSegunElTipo() {
+        String mensajeVin = "El número de chasis (VIN) debe tener 17 caracteres, letras y números, sin I, O ni Q.";
+        String obligatorio = "El número de serie es obligatorio.";
+        assertCampoInvalido(() -> new Automovil().validarNumeroSerie("ABC123"), "numeroSerie", mensajeVin);
+        assertCampoInvalido(() -> new Camioneta().validarNumeroSerie("8AJBA3CD1N123456O"), "numeroSerie",
+                mensajeVin);
+        assertCampoInvalido(() -> new Automovil().validarNumeroSerie("  "), "numeroSerie", obligatorio);
+        assertCampoInvalido(() -> new Motocicleta().validarNumeroSerie(null), "numeroSerie", obligatorio);
+        assertDoesNotThrow(() -> new Automovil().validarNumeroSerie(" " + VIN.toLowerCase() + " "));
+        assertDoesNotThrow(() -> new Camioneta().validarNumeroSerie(VIN));
+        // A frame number (RN22) has no VIN format.
+        assertDoesNotThrow(() -> new Motocicleta().validarNumeroSerie("ABC123"));
+    }
+
+    @Test
+    void datosComunesSeValidanPorCampo() {
+        int siguiente = Year.now().getValue() + 1;
+        String mensajeAnio = "El año debe estar entre 1900 y " + siguiente + ".";
+        assertCampoInvalido(() -> Vehiculo.validarAnio(1899), "anio", mensajeAnio);
+        assertCampoInvalido(() -> Vehiculo.validarAnio(siguiente + 1), "anio", mensajeAnio);
+        assertCampoInvalido(() -> Vehiculo.validarAnio(null), "anio", mensajeAnio);
+        assertDoesNotThrow(() -> Vehiculo.validarAnio(1900));
+        assertDoesNotThrow(() -> Vehiculo.validarAnio(siguiente));
+
+        assertCampoInvalido(() -> Vehiculo.validarColor(" "), "color", "El color es obligatorio.");
+        assertCampoInvalido(() -> Vehiculo.validarColor(null), "color", "El color es obligatorio.");
+        assertDoesNotThrow(() -> Vehiculo.validarColor("Gris"));
+
+        String mensajePrecio = "El precio debe ser mayor a cero.";
+        assertCampoInvalido(() -> Vehiculo.validarPrecio(null), "precio", mensajePrecio);
+        assertCampoInvalido(() -> Vehiculo.validarPrecio(BigDecimal.ZERO), "precio", mensajePrecio);
+        assertCampoInvalido(() -> Vehiculo.validarPrecio(new BigDecimal("-1")), "precio", mensajePrecio);
+        assertCampoInvalido(() -> Vehiculo.validarPrecio(new BigDecimal("10000000000")), "precio",
+                "El precio no puede superar 9999999999.99.");
+        assertDoesNotThrow(() -> Vehiculo.validarPrecio(new BigDecimal("9999999999.99")));
+        assertDoesNotThrow(() -> Vehiculo.validarPrecio(new BigDecimal("0.01")));
+
+        assertCampoInvalido(() -> Motocicleta.validarCilindrada(0), "cilindrada",
+                "La cilindrada debe ser un entero positivo.");
+        assertCampoInvalido(() -> Motocicleta.validarCilindrada(null), "cilindrada",
+                "La cilindrada debe ser un entero positivo.");
+        assertDoesNotThrow(() -> Motocicleta.validarCilindrada(110));
+    }
+
+    @Test
+    void kilometrajeSeValidaPorCampoNuncaNegativo() {
+        String negativo = "El kilometraje no puede ser negativo.";
+        assertCampoInvalido(() -> Vehiculo.validarKilometraje(Condicion.USADA, -5), "kilometraje", negativo);
+        assertCampoInvalido(() -> Vehiculo.validarKilometraje(Condicion.NUEVA, -5), "kilometraje", negativo);
+        assertCampoInvalido(() -> Vehiculo.validarKilometraje(Condicion.USADA, 0), "kilometraje",
+                "Una unidad usada tiene más de 0 km.");
+        assertCampoInvalido(() -> Vehiculo.validarKilometraje(Condicion.NUEVA, 10), "kilometraje",
+                "Una unidad nueva tiene 0 km.");
+        assertCampoInvalido(() -> Vehiculo.validarKilometraje(Condicion.USADA, null), "kilometraje",
+                "El kilometraje es obligatorio.");
+        assertDoesNotThrow(() -> Vehiculo.validarKilometraje(Condicion.NUEVA, 0));
+        assertDoesNotThrow(() -> Vehiculo.validarKilometraje(Condicion.USADA, 1));
+        // validar() applies the same rule to the whole vehicle.
+        assertInvalido(auto(), v -> v.setKilometraje(-5), "kilometraje", negativo);
+        assertInvalido(auto(), v -> v.setPrecio(new BigDecimal("-1")), "precio", "El precio debe ser mayor a cero.");
+    }
+
     @Test
     void excepcionesDeStockLlevanSuDato() {
         VehiculoNoEncontradoException noEncontrado = new VehiculoNoEncontradoException(5L);

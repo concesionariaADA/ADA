@@ -21,9 +21,15 @@ public class Automovil extends Vehiculo {
         return "Carrocería: " + describir(carroceria);
     }
 
+    /** A car is identified by its chassis number (VIN, D12). */
+    @Override
+    protected void validarFormatoNumeroSerie(String numeroSerie) throws DatoInvalidoException {
+        validarVin(numeroSerie);
+    }
+
     @Override
     protected void validarDatosPropios() throws DatoInvalidoException {
-        validarVin();
+        validarFormatoNumeroSerie(getNumeroSerie());
         if (carroceria == null) {
             throw new DatoInvalidoException("carroceria", "La carrocería es obligatoria.");
         }

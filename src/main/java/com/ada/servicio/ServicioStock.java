@@ -1,6 +1,8 @@
 package com.ada.servicio;
 
+import com.ada.dominio.Condicion;
 import com.ada.dominio.DatoInvalidoException;
+import com.ada.dominio.EstadoUnidad;
 import com.ada.dominio.ExcepcionNegocio;
 import com.ada.dominio.TipoVehiculo;
 import com.ada.dominio.Vehiculo;
@@ -13,6 +15,7 @@ import com.ada.persistencia.RepositorioVehiculos;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Business layer of the stock: every stock operation of the console menu goes through here,
@@ -37,12 +40,42 @@ public class ServicioStock {
     }
 
     /**
+     * Active vehicles of one type, in the same order as {@link #listarStock()}; feeds the
+     * read-only lists of the {@code /admin} (S11), so the web shows what the console loads.
+     *
+     * @throws NullPointerException if the type is null
+     */
+    public List<Vehiculo> listarPorTipo(TipoVehiculo tipo) {
+        Objects.requireNonNull(tipo, "tipo");
+        return repositorio.listarTodos().stream()
+                .filter(vehiculo -> vehiculo.getTipo() == tipo)
+                .toList();
+    }
+
+    /**
      * Returns the active vehicle with that id.
      *
      * @throws VehiculoNoEncontradoException if there is none
      */
     public Vehiculo buscarPorId(Long id) throws VehiculoNoEncontradoException {
         return repositorio.buscarPorId(id).orElseThrow(() -> new VehiculoNoEncontradoException(id));
+    }
+
+    /**
+     * Returns the active vehicle with the serial number (VIN or frame number), the identifier
+     * the user knows (S10); the id stays internal. Blanks around it and case are ignored.
+     *
+     * @throws DatoInvalidoException         if the serial number is blank
+     * @throws VehiculoNoEncontradoException if no active vehicle has it
+     */
+    public Vehiculo buscarPorNumeroSerie(String numeroSerie)
+            throws DatoInvalidoException, VehiculoNoEncontradoException {
+        if (numeroSerie == null || numeroSerie.isBlank()) {
+            throw new DatoInvalidoException("numeroSerie", "El número de serie es obligatorio.");
+        }
+        String normalizado = numeroSerie.trim().toUpperCase();
+        return repositorio.buscarPorNumeroSerie(normalizado)
+                .orElseThrow(() -> new VehiculoNoEncontradoException(normalizado));
     }
 
     /**
@@ -70,9 +103,7 @@ public class ServicioStock {
         }
         normalizar(vehiculo);
         vehiculo.validar();
-        if (repositorio.existeNumeroSerie(vehiculo.getNumeroSerie(), null)) {
-            throw new VehiculoDuplicadoException(vehiculo.getNumeroSerie());
-        }
+        verificarNumeroSerieDisponible(vehiculo.getNumeroSerie(), null);
         return repositorio.guardar(vehiculo);
     }
 
@@ -86,10 +117,30 @@ public class ServicioStock {
         buscarPorId(vehiculo.getId());
         normalizar(vehiculo);
         vehiculo.validar();
-        if (repositorio.existeNumeroSerie(vehiculo.getNumeroSerie(), vehiculo.getId())) {
-            throw new VehiculoDuplicadoException(vehiculo.getNumeroSerie());
-        }
+        verificarNumeroSerieDisponible(vehiculo.getNumeroSerie(), vehiculo.getId());
         return repositorio.guardar(vehiculo);
+    }
+
+    /**
+     * Checks that no other vehicle, active or deleted, has the serial number (RN01), so the
+     * console can reject a repeated one as soon as it is typed. Blanks around it and case are
+     * ignored. A blank serial number is not checked here: {@link Vehiculo#validarNumeroSerie}
+     * reports it.
+     *
+     * @param numeroSerie serial number to check
+     * @param excluirId   id of the vehicle being modified, whose own serial number is allowed;
+     *                    null for a new vehicle
+     * @throws VehiculoDuplicadoException if another vehicle already has it
+     */
+    public void verificarNumeroSerieDisponible(String numeroSerie, Long excluirId)
+            throws VehiculoDuplicadoException {
+        if (numeroSerie == null || numeroSerie.isBlank()) {
+            return;
+        }
+        String normalizado = numeroSerie.trim().toUpperCase();
+        if (repositorio.existeNumeroSerie(normalizado, excluirId)) {
+            throw new VehiculoDuplicadoException(normalizado);
+        }
     }
 
     /**
@@ -111,6 +162,36 @@ public class ServicioStock {
         }
         for (Vehiculo vehiculo : repositorio.listarTodos()) {
             conteo.merge(vehiculo.getTipo(), 1L, Long::sum);
+        }
+        return conteo;
+    }
+
+    /**
+     * Number of active vehicles per condition, with every condition present (0 when none), in
+     * condition order; feeds the "Tipos de condición" page of the {@code /admin} (S12).
+     */
+    public Map<Condicion, Long> contarPorCondicion() {
+        Map<Condicion, Long> conteo = new EnumMap<>(Condicion.class);
+        for (Condicion condicion : Condicion.values()) {
+            conteo.put(condicion, 0L);
+        }
+        for (Vehiculo vehiculo : repositorio.listarTodos()) {
+            conteo.merge(vehiculo.getCondicion(), 1L, Long::sum);
+        }
+        return conteo;
+    }
+
+    /**
+     * Number of active vehicles per state, with every state present (0 when none), in state
+     * order; feeds the "Tipos de estado" page of the {@code /admin} (S13).
+     */
+    public Map<EstadoUnidad, Long> contarPorEstado() {
+        Map<EstadoUnidad, Long> conteo = new EnumMap<>(EstadoUnidad.class);
+        for (EstadoUnidad estado : EstadoUnidad.values()) {
+            conteo.put(estado, 0L);
+        }
+        for (Vehiculo vehiculo : repositorio.listarTodos()) {
+            conteo.merge(vehiculo.getEstado(), 1L, Long::sum);
         }
         return conteo;
     }

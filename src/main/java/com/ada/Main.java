@@ -5,6 +5,9 @@ import com.ada.autenticacion.ServicioAutenticacion;
 import com.ada.catalogo.RepositorioCatalogoJdbc;
 import com.ada.empleados.RepositorioCredencialesJdbc;
 import com.ada.panel.RepositorioPanelJdbc;
+import com.ada.persistencia.CatalogoVehiculosJdbc;
+import com.ada.persistencia.RepositorioVehiculosJdbc;
+import com.ada.servicio.ServicioStock;
 import com.ada.servidor.FiltroSesion;
 import com.ada.servidor.LanzadorConsolaWindows;
 import com.ada.servidor.ServidorWeb;
@@ -23,7 +26,9 @@ public final class Main {
                 new RepositorioCredencialesJdbc(), new AlmacenSesiones(Clock.systemUTC()));
         ServidorWeb servidor = new ServidorWeb(
                 ServidorWeb.leerPuertoDelEntorno(), ServidorWeb.FRONTEND_POR_DEFECTO, autenticacion,
-                new RepositorioPanelJdbc(), new RepositorioCatalogoJdbc());
+                new RepositorioPanelJdbc(), new RepositorioCatalogoJdbc(),
+                // Same business layer as the console menu (S11): the web lists what the console loads.
+                new ServicioStock(new RepositorioVehiculosJdbc(), new CatalogoVehiculosJdbc()));
         servidor.configurarMenuConsola(new LanzadorConsolaWindows());
         servidor.agregarFiltroAdmin(new FiltroSesion(autenticacion));
         servidor.iniciar();

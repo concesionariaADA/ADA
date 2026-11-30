@@ -22,9 +22,15 @@ public class Camioneta extends Vehiculo {
         return "Cabina: " + describir(cabina) + ", tracción " + describir(traccion);
     }
 
+    /** A pickup is identified by its chassis number (VIN, D12). */
+    @Override
+    protected void validarFormatoNumeroSerie(String numeroSerie) throws DatoInvalidoException {
+        validarVin(numeroSerie);
+    }
+
     @Override
     protected void validarDatosPropios() throws DatoInvalidoException {
-        validarVin();
+        validarFormatoNumeroSerie(getNumeroSerie());
         if (cabina == null) {
             throw new DatoInvalidoException("cabina", "La cabina es obligatoria.");
         }

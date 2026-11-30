@@ -171,6 +171,13 @@ public final class RepositorioVehiculosJdbc implements RepositorioVehiculos {
     }
 
     @Override
+    public Optional<Vehiculo> buscarPorNumeroSerie(String numeroSerie) {
+        List<Vehiculo> encontrados = consultar(SELECCION + " AND upper(u.numero_serie) = upper(?)",
+                sentencia -> sentencia.setString(1, numeroSerie.trim()));
+        return encontrados.stream().findFirst();
+    }
+
+    @Override
     public boolean eliminar(Long id) {
         try (Connection conexion = fuente.abrir();
              PreparedStatement sentencia = conexion.prepareStatement(
