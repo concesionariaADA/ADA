@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Sin imagen">
+  <rect width="400" height="300" fill="#eeeeee"/>
+  <g fill="#c4c4c4">
+    <path d="M70 178 L92 140 Q102 124 122 120 L250 116 Q272 116 290 132 L318 156 L338 162 Q352 166 352 182 L352 198 Q352 206 344 206 L56 206 Q48 206 48 198 L48 190 Q48 180 70 178 Z"/>
+  </g>
+  <g fill="#eeeeee">
+    <path d="M118 150 L132 130 Q138 126 146 126 L188 125 L188 152 Z"/>
+    <path d="M200 125 L248 124 Q262 124 274 134 L292 152 L200 152 Z"/>
+  </g>
+  <g fill="#9e9e9e">
+    <circle cx="116" cy="206" r="26"/>
+    <circle cx="290" cy="206" r="26"/>
+  </g>
+  <g fill="#eeeeee">
+    <circle cx="116" cy="206" r="11"/>
+    <circle cx="290" cy="206" r="11"/>
+  </g>
+  <text x="200" y="266" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="20" font-weight="700" fill="#8a8a8a" letter-spacing="1">Sin imagen</text>
+</svg>
