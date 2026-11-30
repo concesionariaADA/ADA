@@ -1,7 +1,8 @@
 # Diagrama de clases UML — núcleo POO del TFI
 
 Diagrama de clases del stock de vehículos (Trabajo Final Integrador, eje 13). Refleja el código de
-`src/main/java/com/ada/` tal como está: paquetes `dominio`, `persistencia`, `servicio` y `consola`.
+`src/` tal como está (una carpeta por paquete): paquetes `modelo`, `exception`, `persistencia`, `servicio`
+y `consola`.
 Para que se lea bien está dividido en tres diagramas consistentes entre sí:
 
 1. **Dominio**: la clase abstracta `Vehiculo`, sus subclases, las interfaces y los enums.
@@ -12,7 +13,7 @@ Notación (Mermaid / UML): `+` público, `-` privado, `#` protegido, `~` de paqu
 abstracto; `$` miembro estático. Flechas: `<|--` herencia, `<|..` realización (implementa una
 interfaz), `-->` asociación (atributo), `..>` dependencia (usa, crea o lanza).
 
-## 1. Dominio (`com.ada.dominio`)
+## 1. Dominio (`modelo`)
 
 ```mermaid
 classDiagram
@@ -233,10 +234,10 @@ classDiagram
     RuntimeException <|-- PersistenciaException
 ```
 
-- `ExcepcionNegocio` y sus subclases (paquete `dominio`) son **comprobadas** (*checked*): las
+- `ExcepcionNegocio` y sus subclases (paquete `exception`) son **comprobadas** (*checked*): las
   lanzan `Vehiculo.validar()` y `ServicioStock`, y el menú de consola las captura y muestra su
   mensaje con el prefijo `⚠ `.
-- `PersistenciaException` (paquete `persistencia`) es **no comprobada** (*unchecked*): los
+- `PersistenciaException` (paquete `exception`) es **no comprobada** (*unchecked*): los
   repositorios JDBC envuelven la `SQLException` estándar en ella; el menú la muestra como
   `⚠ Error de base de datos: ...` y sigue funcionando.
 
@@ -403,24 +404,24 @@ Notas del diagrama de capas:
   `enumONulo(...)` del repositorio es `<E extends Enum<E>>`.
 - La web también es una capa de presentación: el módulo **Menú consola** del `/admin`
   (`POST /api/admin/consola`) usa la interfaz `LanzadorConsola` (implementada por
-  `LanzadorConsolaWindows`, paquete `servidor`) para abrir una terminal que ejecuta `AppConsola`.
+  `LanzadorConsolaWindows`, paquete `web`) para abrir una terminal que ejecuta `AppConsola`.
   Lo que se carga en la consola queda en la misma base PostgreSQL que usa la web.
 
 ## Eje del TFI → dónde se cumple
 
 | # | Eje | Dónde se cumple |
 |---|-----|-----------------|
-| 1 | Dominio y abstracción | Paquete `com.ada.dominio`: `Vehiculo` (abstracta) con `Automovil`, `Camioneta` y `Motocicleta`; condición nueva/usada, estado de la unidad, carrocería/cabina/estilo como en la consigna. |
-| 2 | Arquitectura en capas (Diseño vs. Negocio) | `consola` (presentación/diseño: `MenuConsola`, `AppConsola`) → `servicio` (negocio: `ServicioStock`, más `Vehiculo.validar()`) → `persistencia` (`RepositorioVehiculosJdbc`, `CatalogoVehiculosJdbc`) → PostgreSQL. La web (`servidor`, `/admin`) es otra capa de presentación sobre la misma base. Diagrama 3. |
+| 1 | Dominio y abstracción | Paquete `modelo`: `Vehiculo` (abstracta) con `Automovil`, `Camioneta` y `Motocicleta`; condición nueva/usada, estado de la unidad, carrocería/cabina/estilo como en la consigna. |
+| 2 | Arquitectura en capas (Diseño vs. Negocio) | `consola` (presentación/diseño: `MenuConsola`, `AppConsola`) → `servicio` (negocio: `ServicioStock`, más `Vehiculo.validar()`) → `persistencia` (`RepositorioVehiculosJdbc`, `CatalogoVehiculosJdbc`) → PostgreSQL. La web (`web`, `/admin`) es otra capa de presentación sobre la misma base. Diagrama 3. |
 | 3 | POJO / JavaBean | `Vehiculo`, `Automovil`, `Camioneta`, `Motocicleta`: atributos privados, getters/setters y constructor sin argumentos. `ElementoCatalogo` es inmutable (atributos `final` con getters). |
 | 4 | Herencia y polimorfismo | `Vehiculo` abstracta con métodos abstractos `getTipo()`, `getDetalleTipo()` y `validarDatosPropios()`, sobreescritos en las tres subclases; `toString()` y `validar()` los invocan polimórficamente. |
 | 5 | Interfaces de comportamiento | `Comercializable` (`getPrecio()`, `estaALaVenta()`), implementada por `Vehiculo`; `Descriptible` (`getDescripcion()`), implementada por los 8 enums. También `RepositorioGenerico`, `RepositorioVehiculos`, `CatalogoVehiculos`, `FuenteConexiones`. |
 | 6 | Excepciones estándar y propias | Propias: `ExcepcionNegocio` → `DatoInvalidoException`, `VehiculoNoEncontradoException`, `VehiculoDuplicadoException`; `PersistenciaException` (*unchecked*). Estándar: `NumberFormatException` capturada en `MenuConsola`, `SQLException` envuelta en los repositorios JDBC, `IllegalArgumentException` en `TipoVehiculo.desdeId()` y `Traccion.desdeValorBase()`. Diagrama 2. |
-| 7 | Enums | `TipoVehiculo`, `Condicion` (nueva/usada), `EstadoUnidad`, `Transmision`, `TipoCarroceria`, `TipoCabina`, `Traccion`, `EstiloMotocicleta`, todos en `com.ada.dominio`. |
-| 8 | Interfaz de consola | `com.ada.consola.MenuConsola` (menú con 6 opciones y Salir, re-pide cada dato inválido, mensajes `⚠`/`✔`) y `AppConsola` (`main`). Se abre directo o desde el módulo "Menú consola" del `/admin`. |
+| 7 | Enums | `TipoVehiculo`, `Condicion` (nueva/usada), `EstadoUnidad`, `Transmision`, `TipoCarroceria`, `TipoCabina`, `Traccion`, `EstiloMotocicleta`, todos en `modelo`. |
+| 8 | Interfaz de consola | `consola.MenuConsola` (menú con 6 opciones y Salir, re-pide cada dato inválido, mensajes `⚠`/`✔`) y `AppConsola` (`main`). Se abre directo o desde el módulo "Menú consola" del `/admin`. |
 | 9 | Wrappers y conversiones | `MenuConsola`: `Integer.valueOf`, `Long.valueOf` y `new BigDecimal(...)` para parsear lo ingresado; `Vehiculo` usa `Long`, `Integer` y `BigDecimal` en sus atributos (admiten "sin dato" con `null`). |
 | 10 | Colecciones y sobreescritura | `List<Vehiculo>` en repositorio y servicio; `Map<TipoVehiculo, Long>` (`EnumMap`) en `ServicioStock.contarPorTipo()`; `Optional` en `buscarPorId`. `equals()`, `hashCode()` y `toString()` sobreescritos en `Vehiculo` y en `ElementoCatalogo`. |
 | 11 | Persistencia de datos | Base SQL **PostgreSQL** vía **JDBC**: `RepositorioVehiculosJdbc` y `CatalogoVehiculosJdbc`, conexión con `ConexionBaseDatos` (datos del `.env`). |
 | 12 | Genéricos | `RepositorioGenerico<T, ID>` extendida por `RepositorioVehiculos` (`<Vehiculo, Long>`); métodos genéricos `MenuConsola.elegir(...)` y `RepositorioVehiculosJdbc.enumONulo(...)`. |
 | 13 | Diagrama de clases UML | Este documento (`docs/uml-clases.md`). |
-| 14 | Documentación del código | JavaDoc en las clases y métodos públicos de `dominio`, `persistencia`, `servicio` y `consola` (con `@param`, `@return`, `@throws` y referencias `{@link}`), más comentarios técnicos donde la lógica no es obvia. |
+| 14 | Documentación del código | JavaDoc en las clases y métodos públicos de `modelo`, `exception`, `persistencia`, `servicio` y `consola` (con `@param`, `@return`, `@throws` y referencias `{@link}`), más comentarios técnicos donde la lógica no es obvia. |
