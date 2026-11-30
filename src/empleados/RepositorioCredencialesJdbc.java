@@ -8,12 +8,22 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
-/** {@link RepositorioCredenciales} over the {@code empleado} table with plain JDBC. */
+/**
+ * Implementación de {@link RepositorioCredenciales} sobre la tabla {@code empleado} con JDBC
+ * puro.
+ *
+ * <p>[Capa de datos] [Persistencia: PostgreSQL/JDBC] {@link PreparedStatement} y
+ * try-with-resources. [Polimorfismo] implementa el método de la interfaz.
+ */
 public final class RepositorioCredencialesJdbc implements RepositorioCredenciales {
 
+    // Solo administradores activos con ese usuario exacto (comparación con "=", distingue mayúsculas).
     private static final String CONSULTA = "SELECT id, nombre_usuario, hash_contrasena FROM empleado"
             + " WHERE nombre_usuario = ? AND funcion = 'ADMINISTRATIVA' AND baja = false";
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Optional<CredencialEmpleado> buscarAdministrativoActivo(String nombreUsuario) throws SQLException {
         try (Connection conexion = ConexionBaseDatos.obtenerConexion();

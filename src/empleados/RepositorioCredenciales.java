@@ -3,14 +3,23 @@ package empleados;
 import java.sql.SQLException;
 import java.util.Optional;
 
-/** Looks up the employees allowed to log in to the Backoffice ({@code /admin}). */
+/**
+ * Busca los empleados que pueden ingresar al Backoffice ({@code /admin}).
+ *
+ * <p>[Interfaz] interfaz funcional; la implementación real es
+ * {@link RepositorioCredencialesJdbc}.
+ */
 @FunctionalInterface
 public interface RepositorioCredenciales {
 
     /**
-     * Credentials of the active ({@code baja = false}) ADMINISTRATIVA employee with this
-     * exact user name (RN19, RN04), or empty. Sellers (VENTA) are never returned: their
-     * login is pending (D05).
+     * Busca las credenciales del empleado ADMINISTRATIVA activo ({@code baja = false}) con ese
+     * nombre de usuario exacto (RN19, RN04). Nunca devuelve vendedores (VENTA): su ingreso está
+     * pendiente (D05).
+     *
+     * @param nombreUsuario nombre de usuario ingresado
+     * @return las credenciales, o vacío si no hay un administrador activo con ese usuario
+     * @throws SQLException si falla la base de datos
      */
     Optional<CredencialEmpleado> buscarAdministrativoActivo(String nombreUsuario) throws SQLException;
 }

@@ -38,111 +38,168 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Admin API ({@code /api/admin/**}). Session endpoints (Issue #3):
+ * API de administración ({@code /api/admin/**}). Endpoints de sesión (Issue #3):
  * <ul>
- *   <li>{@code POST /api/admin/login} — form fields {@code usuario} and {@code contrasena};
- *       200 {@code {"ok":true}} plus the session cookie, or 401 {@code {"ok":false}}
- *       for a wrong user or password alike.</li>
- *   <li>{@code POST /api/admin/logout} — closes the session (if any) and deletes the cookie.</li>
- *   <li>{@code GET /api/admin/sesion} — {@code {"usuario":"..."}} of the current session, or 401.</li>
- *   <li>{@code GET /api/admin/dashboard} — dashboard counts as JSON (only when a
- *       {@link RepositorioPanel} is given); 500 {@code {"ok":false}} on a database error.
- *       The session filter guards it like every other {@code /api/admin} path.</li>
- *   <li>Catalog lists, only when a {@link RepositorioCatalogo} is given; each one answers
- *       a JSON array, or 500 {@code {"ok":false}} on a database error:
+ *   <li>{@code POST /api/admin/login} — campos de formulario {@code usuario} y {@code contrasena};
+ *       200 {@code {"ok":true}} más la cookie de sesión, o 401 {@code {"ok":false}} tanto para un
+ *       usuario como para una contraseña incorrectos.</li>
+ *   <li>{@code POST /api/admin/logout} — cierra la sesión (si existe) y borra la cookie.</li>
+ *   <li>{@code GET /api/admin/sesion} — {@code {"usuario":"..."}} de la sesión actual, o 401.</li>
+ *   <li>{@code GET /api/admin/dashboard} — contadores del panel en JSON (solo cuando se da un
+ *       {@link RepositorioPanel}); 500 {@code {"ok":false}} ante un error de base de datos. El
+ *       filtro de sesión lo protege como a cualquier otra ruta de {@code /api/admin}.</li>
+ *   <li>Listados del catálogo, solo cuando se da un {@link RepositorioCatalogo}; cada uno responde
+ *       un arreglo JSON, o 500 {@code {"ok":false}} ante un error de base de datos:
  *     <ul>
- *       <li>{@code GET /api/admin/marcas} — brands with their vehicle types and logo path
- *           ({@code logoRuta}, or null), ordered by name.</li>
- *       <li>{@code GET /api/admin/tipos-vehiculo} — vehicle types with brand and model counts.</li>
- *       <li>{@code GET /api/admin/modelos} — models with their brand and type.</li>
+ *       <li>{@code GET /api/admin/marcas} — marcas con sus tipos de vehículo y la ruta de su logo
+ *           ({@code logoRuta}, o null), ordenadas por nombre.</li>
+ *       <li>{@code GET /api/admin/tipos-vehiculo} — tipos de vehículo con la cantidad de marcas y
+ *           modelos.</li>
+ *       <li>{@code GET /api/admin/modelos} — modelos con su marca y su tipo.</li>
  *     </ul></li>
- *   <li>{@code POST /api/admin/consola} — opens the TFI console menu in a terminal window of
- *       the server PC (T6, S8), only when a {@link LanzadorConsola} is given: 200
- *       {@code {"ok":true}}, 403 when the remote address is not loopback, 501 when the OS is
- *       not supported and 500 when the launch fails, each with an {@code error} message.</li>
- *   <li>{@code GET /api/admin/vehiculos?tipo=AUTOMOVIL|CAMIONETA|MOTOCICLETA} — read-only list
- *       of the active vehicles of that type (S11), only when a {@link ServicioStock} is given:
- *       a JSON array with the fields of every vehicle plus those of its type, enums as their
- *       descriptions and never the internal id; 400 with an {@code error} message when the type
- *       is missing or invalid, 500 {@code {"ok":false}} on a database error.</li>
- *   <li>{@code /api/admin/vehiculos/opciones|modelos|detalle|alta|editar} — alta, edición and
- *       visualización of a vehicle by its serial number, see
- *       {@link AbmVehiculosAdmin}; only when a {@link ServicioStock} is given.</li>
- *   <li>{@code POST /api/admin/marcas/habilitar|logo|deshabilitar} — enables a brand with its
- *       logo, changes its logo or disables it (S3, S4), see {@link AbmMarcasAdmin}; only when a
- *       {@link HabilitacionMarcas} and an {@link AlmacenImagenes} are given.</li>
- *   <li>{@code POST /api/admin/vehiculos/imagen?numeroSerie=} — web image of a vehicle (S7), see
- *       {@link AbmVehiculosAdmin}; only when a {@link RepositorioImagenesUnidad} is given too.</li>
- *   <li>{@code /api/admin/empleados[/detalle|alta|editar]} — list, alta, edición and
- *       visualización of employees by legajo, see {@link AbmEmpleadosAdmin}; only when a
- *       {@link ServicioEmpleados} is given.</li>
- *   <li>{@code GET /api/admin/condiciones} — read-only list of the unit conditions (S12), only
- *       when a {@link ServicioStock} is given: a JSON array with codigo, descripcion,
- *       reglaKilometraje and the number of active vehicles of each one; 500
- *       {@code {"ok":false}} on a database error.</li>
- *   <li>{@code GET /api/admin/estados} — read-only list of the unit states (S13), only when a
- *       {@link ServicioStock} is given: a JSON array with codigo, descripcion and the number of
- *       active vehicles of each one; 500 {@code {"ok":false}} on a database error.</li>
+ *   <li>{@code POST /api/admin/consola} — abre el menú de consola del TFI en una ventana de
+ *       terminal de la PC servidor (T6, S8), solo cuando se da un {@link LanzadorConsola}: 200
+ *       {@code {"ok":true}}, 403 cuando la dirección remota no es loopback, 501 cuando el sistema
+ *       operativo no es compatible y 500 cuando falla el lanzamiento, cada uno con un mensaje
+ *       {@code error}.</li>
+ *   <li>{@code GET /api/admin/vehiculos?tipo=AUTOMOVIL|CAMIONETA|MOTOCICLETA} — listado de solo
+ *       lectura de los vehículos activos de ese tipo (S11), solo cuando se da un
+ *       {@link ServicioStock}: un arreglo JSON con los campos de cada vehículo más los de su tipo,
+ *       los enums como sus descripciones y nunca el id interno; 400 con un mensaje {@code error}
+ *       cuando el tipo falta o es inválido, 500 {@code {"ok":false}} ante un error de base de
+ *       datos.</li>
+ *   <li>{@code /api/admin/vehiculos/opciones|modelos|detalle|alta|editar} — alta, edición y
+ *       visualización de un vehículo por su número de serie, ver {@link AbmVehiculosAdmin}; solo
+ *       cuando se da un {@link ServicioStock}.</li>
+ *   <li>{@code POST /api/admin/marcas/habilitar|logo|deshabilitar} — habilita una marca con su
+ *       logo, cambia su logo o la deshabilita (S3, S4), ver {@link AbmMarcasAdmin}; solo cuando se
+ *       dan una {@link HabilitacionMarcas} y un {@link AlmacenImagenes}.</li>
+ *   <li>{@code POST /api/admin/vehiculos/imagen?numeroSerie=} — imagen web de un vehículo (S7), ver
+ *       {@link AbmVehiculosAdmin}; solo cuando además se da un {@link RepositorioImagenesUnidad}.</li>
+ *   <li>{@code /api/admin/empleados[/detalle|alta|editar]} — listado, alta, edición y
+ *       visualización de empleados por legajo, ver {@link AbmEmpleadosAdmin}; solo cuando se da un
+ *       {@link ServicioEmpleados}.</li>
+ *   <li>{@code GET /api/admin/condiciones} — listado de solo lectura de las condiciones de unidad
+ *       (S12), solo cuando se da un {@link ServicioStock}: un arreglo JSON con codigo,
+ *       descripcion, reglaKilometraje y la cantidad de vehículos activos de cada una; 500
+ *       {@code {"ok":false}} ante un error de base de datos.</li>
+ *   <li>{@code GET /api/admin/estados} — listado de solo lectura de los estados de unidad (S13),
+ *       solo cuando se da un {@link ServicioStock}: un arreglo JSON con codigo, descripcion y la
+ *       cantidad de vehículos activos de cada uno; 500 {@code {"ok":false}} ante un error de base
+ *       de datos.</li>
  * </ul>
- * Any other path answers 404 JSON. Without a {@link ServicioAutenticacion} every path
- * answers 404. Passwords are never logged.
+ * Cualquier otra ruta responde 404 en JSON. Sin un {@link ServicioAutenticacion} todas las rutas
+ * responden 404. Las contraseñas nunca se registran en el log.
+ *
+ * <p>[Capa de presentación: web] [Polimorfismo] implementa {@link HttpHandler}.
+ * [Patrón de diseño: Front Controller] es el único manejador del contexto {@code /api/admin}:
+ * resuelve los endpoints propios y delega el resto en los módulos {@link AbmMarcasAdmin},
+ * {@link AbmVehiculosAdmin} y {@link AbmEmpleadosAdmin}.
+ *
+ * <p>Diseño vs. Negocio: los listados de vehículos, condiciones y estados se piden a
+ * {@link ServicioStock}, la misma capa de negocio que usa el menú de consola; esta clase solo
+ * traduce entre HTTP/JSON y esa capa.
+ *
+ * <p>[Patrón de diseño: Inyección de dependencias] todas las dependencias llegan por constructor;
+ * las que son null desactivan sus endpoints (404).
+ *
+ * <p>[Seguridad] limita el tamaño del cuerpo ({@link #CUERPO_MAXIMO}), exige
+ * {@code application/x-www-form-urlencoded}, rechaza formularios ambiguos, borra la contraseña de
+ * memoria tras usarla, renueva el token en cada login (evita la fijación de sesión) y marca las
+ * respuestas {@code Cache-Control: no-store}.
  */
 final class ManejadorApiAdmin implements HttpHandler {
 
+    /** Ruta del login. */
     static final String RUTA_LOGIN = "/api/admin/login";
+    /** Ruta del logout. */
     static final String RUTA_LOGOUT = "/api/admin/logout";
+    /** Ruta de consulta de la sesión actual. */
     static final String RUTA_SESION = "/api/admin/sesion";
+    /** Ruta del panel de inicio. */
     static final String RUTA_DASHBOARD = "/api/admin/dashboard";
+    /** Ruta del listado de marcas. */
     static final String RUTA_MARCAS = "/api/admin/marcas";
+    /** Ruta del listado de tipos de vehículo. */
     static final String RUTA_TIPOS_VEHICULO = "/api/admin/tipos-vehiculo";
+    /** Ruta del listado de modelos. */
     static final String RUTA_MODELOS = "/api/admin/modelos";
+    /** Ruta que abre el menú de consola. */
     static final String RUTA_CONSOLA = "/api/admin/consola";
+    /** Ruta del listado de vehículos por tipo. */
     static final String RUTA_VEHICULOS = "/api/admin/vehiculos";
+    /** Ruta del listado de condiciones. */
     static final String RUTA_CONDICIONES = "/api/admin/condiciones";
+    /** Ruta del listado de estados. */
     static final String RUTA_ESTADOS = "/api/admin/estados";
 
+    /** Mensaje 403: el menú de consola se pidió desde otra PC. */
     static final String ERROR_CONSOLA_REMOTA = "El menú de consola solo se abre desde la PC del servidor.";
+    /** Mensaje 501: sistema operativo no compatible. */
     static final String ERROR_CONSOLA_SISTEMA = "El menú de consola solo se abre en Windows.";
+    /** Mensaje 500: no se pudo iniciar la terminal. */
     static final String ERROR_CONSOLA_LANZAR = "No se pudo abrir el menú de consola.";
+    /** Mensaje 400: falta el tipo de vehículo. */
     static final String ERROR_TIPO_FALTANTE =
             "Indique el tipo de vehículo: AUTOMOVIL, CAMIONETA o MOTOCICLETA.";
+    /** Mensaje 400: tipo de vehículo desconocido. */
     static final String ERROR_TIPO_INVALIDO =
             "Tipo de vehículo inválido. Use AUTOMOVIL, CAMIONETA o MOTOCICLETA.";
 
-    /** Largest login body accepted, in bytes. */
+    /** Cuerpo de login (y de formulario) más grande aceptado, en bytes. */
     static final int CUERPO_MAXIMO = 4096;
 
+    /** Único tipo de contenido aceptado para los formularios. */
     private static final String TIPO_FORMULARIO = "application/x-www-form-urlencoded";
+    /** Cuerpo de éxito. */
     private static final String OK = "{\"ok\":true}";
+    /** Cuerpo de rechazo. */
     private static final String RECHAZO = "{\"ok\":false}";
 
+    /** Servicio de login, o null. */
     private final ServicioAutenticacion autenticacion;
+    /** Contadores del panel, o null. */
     private final RepositorioPanel repositorioPanel;
+    /** Listados del catálogo, o null. */
     private final RepositorioCatalogo repositorioCatalogo;
+    /** Lanzador del menú de consola, o null. */
     private final LanzadorConsola lanzadorConsola;
+    /** Decide qué direcciones remotas pueden abrir la consola. */
     private final Predicate<InetAddress> esDireccionLocal;
+    /** Capa de negocio del stock, o null. */
     private final ServicioStock servicioStock;
+    /** Módulo de vehículos, o null. */
     private final AbmVehiculosAdmin abmVehiculos;
+    /** Módulo de empleados, o null. */
     private final AbmEmpleadosAdmin abmEmpleados;
+    /** Módulo de marcas, o null. */
     private final AbmMarcasAdmin abmMarcas;
 
-    /** @param autenticacion login service, or null for no endpoints (all 404) */
+    /**
+     * Crea la API solo con login.
+     *
+     * @param autenticacion servicio de login, o null para no tener endpoints (todo 404)
+     */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion) {
         this(autenticacion, null);
     }
 
     /**
-     * @param autenticacion    login service, or null for no endpoints (all 404)
-     * @param repositorioPanel dashboard counts, or null for no dashboard endpoint (404)
+     * Crea la API con login y panel.
+     *
+     * @param autenticacion    servicio de login, o null para no tener endpoints (todo 404)
+     * @param repositorioPanel contadores del panel, o null para no tener endpoint de panel (404)
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel) {
         this(autenticacion, repositorioPanel, null);
     }
 
     /**
-     * @param autenticacion       login service, or null for no endpoints (all 404)
-     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
-     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * Crea la API con login, panel y listados del catálogo.
+     *
+     * @param autenticacion       servicio de login, o null para no tener endpoints (todo 404)
+     * @param repositorioPanel    contadores del panel, o null para no tener endpoint de panel (404)
+     * @param repositorioCatalogo listados del catálogo, o null para no tener endpoints de catálogo (404)
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo) {
@@ -150,11 +207,13 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * @param autenticacion       login service, or null for no endpoints (all 404)
-     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
-     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
-     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
-     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
+     * Crea la API con login, panel, listados del catálogo y menú de consola.
+     *
+     * @param autenticacion       servicio de login, o null para no tener endpoints (todo 404)
+     * @param repositorioPanel    contadores del panel, o null para no tener endpoint de panel (404)
+     * @param repositorioCatalogo listados del catálogo, o null para no tener endpoints de catálogo (404)
+     * @param lanzadorConsola     lanzador del menú de consola, o null para no tener endpoint de consola (404)
+     * @param esDireccionLocal    acepta las direcciones remotas que pueden abrir la consola
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
@@ -163,12 +222,14 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * @param autenticacion       login service, or null for no endpoints (all 404)
-     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
-     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
-     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
-     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
-     * @param servicioStock       stock business layer, or null for no vehicle endpoint (404)
+     * Crea la API con todo lo anterior más los vehículos.
+     *
+     * @param autenticacion       servicio de login, o null para no tener endpoints (todo 404)
+     * @param repositorioPanel    contadores del panel, o null para no tener endpoint de panel (404)
+     * @param repositorioCatalogo listados del catálogo, o null para no tener endpoints de catálogo (404)
+     * @param lanzadorConsola     lanzador del menú de consola, o null para no tener endpoint de consola (404)
+     * @param esDireccionLocal    acepta las direcciones remotas que pueden abrir la consola
+     * @param servicioStock       capa de negocio del stock, o null para no tener endpoint de vehículos (404)
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
@@ -178,13 +239,15 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * @param autenticacion       login service, or null for no endpoints (all 404)
-     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
-     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
-     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
-     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
-     * @param servicioStock       stock business layer, or null for no vehicle endpoint (404)
-     * @param servicioEmpleados   employees business layer, or null for no employee endpoint (404)
+     * Crea la API con todo lo anterior más los empleados.
+     *
+     * @param autenticacion       servicio de login, o null para no tener endpoints (todo 404)
+     * @param repositorioPanel    contadores del panel, o null para no tener endpoint de panel (404)
+     * @param repositorioCatalogo listados del catálogo, o null para no tener endpoints de catálogo (404)
+     * @param lanzadorConsola     lanzador del menú de consola, o null para no tener endpoint de consola (404)
+     * @param esDireccionLocal    acepta las direcciones remotas que pueden abrir la consola
+     * @param servicioStock       capa de negocio del stock, o null para no tener endpoint de vehículos (404)
+     * @param servicioEmpleados   capa de negocio de empleados, o null para no tener endpoint de empleados (404)
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
@@ -195,22 +258,25 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * @param autenticacion       login service, or null for no endpoints (all 404)
-     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
-     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
-     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
-     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
-     * @param servicioStock       stock business layer, or null for no vehicle endpoint (404)
-     * @param servicioEmpleados   employees business layer, or null for no employee endpoint (404)
-     * @param habilitacionMarcas  brand enabling, or null for no brand change endpoint (404)
-     * @param imagenesUnidad      vehicle web images, or null for no vehicle image endpoint (404)
-     * @param almacenImagenes     where uploaded images are written, or null for no upload endpoint (404)
+     * Crea la API completa. Los constructores anteriores delegan en este con {@code this(...)}.
+     *
+     * @param autenticacion       servicio de login, o null para no tener endpoints (todo 404)
+     * @param repositorioPanel    contadores del panel, o null para no tener endpoint de panel (404)
+     * @param repositorioCatalogo listados del catálogo, o null para no tener endpoints de catálogo (404)
+     * @param lanzadorConsola     lanzador del menú de consola, o null para no tener endpoint de consola (404)
+     * @param esDireccionLocal    acepta las direcciones remotas que pueden abrir la consola
+     * @param servicioStock       capa de negocio del stock, o null para no tener endpoint de vehículos (404)
+     * @param servicioEmpleados   capa de negocio de empleados, o null para no tener endpoint de empleados (404)
+     * @param habilitacionMarcas  habilitación de marcas, o null para no tener endpoint de cambio de marca (404)
+     * @param imagenesUnidad      imágenes web de vehículos, o null para no tener endpoint de imagen de vehículo (404)
+     * @param almacenImagenes     dónde se escriben las imágenes subidas, o null para no tener endpoint de subida (404)
      */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
                       Predicate<InetAddress> esDireccionLocal, ServicioStock servicioStock,
                       ServicioEmpleados servicioEmpleados, HabilitacionMarcas habilitacionMarcas,
                       RepositorioImagenesUnidad imagenesUnidad, AlmacenImagenes almacenImagenes) {
+        // Cada módulo existe solo si llegaron sus dependencias; si no, sus rutas responden 404.
         this.abmMarcas = habilitacionMarcas == null || almacenImagenes == null ? null
                 : new AbmMarcasAdmin(habilitacionMarcas, almacenImagenes);
         this.abmEmpleados = servicioEmpleados == null ? null : new AbmEmpleadosAdmin(servicioEmpleados);
@@ -224,11 +290,19 @@ final class ManejadorApiAdmin implements HttpHandler {
                 almacenImagenes == null ? null : imagenesUnidad, almacenImagenes);
     }
 
+    /**
+     * Rutea la petición al endpoint propio o al módulo que corresponde según su ruta exacta.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla la lectura o el envío
+     */
     @Override
     public void handle(HttpExchange intercambio) throws IOException {
         try (intercambio) {
+            // Ninguna respuesta de la API de admin debe quedar en la caché del navegador.
             intercambio.getResponseHeaders().set("Cache-Control", "no-store");
             String ruta = intercambio.getRequestURI().getPath();
+            // Ruteo: primero los endpoints propios; luego cada módulo ABM responde si la ruta es suya.
             if (autenticacion == null) {
                 noEncontrado(intercambio);
             } else if (RUTA_LOGIN.equals(ruta)) {
@@ -266,6 +340,13 @@ final class ManejadorApiAdmin implements HttpHandler {
         }
     }
 
+    /**
+     * {@code POST /api/admin/login}: verifica las credenciales y, si son válidas, escribe la cookie
+     * de sesión.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla la lectura o el envío
+     */
     private void iniciarSesion(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "POST")) {
             return;
@@ -274,6 +355,7 @@ final class ManejadorApiAdmin implements HttpHandler {
             Respuestas.enviarJson(intercambio, 415, RECHAZO);
             return;
         }
+        // Límite de tamaño: se lee un byte más que el máximo para detectar un cuerpo demasiado grande.
         byte[] cuerpo;
         try (InputStream entrada = intercambio.getRequestBody()) {
             cuerpo = entrada.readNBytes(CUERPO_MAXIMO + 1);
@@ -289,12 +371,13 @@ final class ManejadorApiAdmin implements HttpHandler {
             Respuestas.enviarJson(intercambio, 400, RECHAZO);
             return;
         }
+        // La contraseña se pasa como char[] para poder borrarla de memoria en el finally.
         char[] clave = contrasena.toCharArray();
         Optional<String> token;
         try {
             token = autenticacion.iniciarSesion(usuario, clave);
         } catch (SQLException e) {
-            // Never log the request: it carries the password.
+            // Nunca registrar la petición: contiene la contraseña.
             System.err.println("Admin login: database error (SQLState " + e.getSQLState() + ")");
             Respuestas.enviarJson(intercambio, 500, RECHAZO);
             return;
@@ -309,12 +392,18 @@ final class ManejadorApiAdmin implements HttpHandler {
             Respuestas.enviarJson(intercambio, 401, RECHAZO);
             return;
         }
-        // A fresh token on every login: a session id planted before login is discarded.
+        // Un token nuevo en cada login: se descarta un id de sesión plantado antes del login.
         CookieSesion.leer(intercambio).ifPresent(autenticacion::cerrarSesion);
         CookieSesion.escribir(intercambio, token.get());
         Respuestas.enviarJson(intercambio, 200, OK);
     }
 
+    /**
+     * {@code POST /api/admin/logout}: cierra la sesión y borra la cookie.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
+     */
     private void cerrarSesion(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "POST")) {
             return;
@@ -324,11 +413,17 @@ final class ManejadorApiAdmin implements HttpHandler {
         Respuestas.enviarJson(intercambio, 200, OK);
     }
 
+    /**
+     * {@code GET /api/admin/sesion}: devuelve el usuario de la sesión actual, o 401.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
+     */
     private void consultarSesion(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "GET")) {
             return;
         }
-        // Checked here too, not only in the filter, so this endpoint never trusts its wiring.
+        // Se verifica también aquí, no solo en el filtro, así este endpoint nunca depende de cómo se conectó.
         Optional<String> usuario = CookieSesion.leer(intercambio).flatMap(autenticacion::usuarioDeSesion);
         if (usuario.isEmpty()) {
             Respuestas.noAutorizado(intercambio);
@@ -337,6 +432,12 @@ final class ManejadorApiAdmin implements HttpHandler {
         Respuestas.enviarJson(intercambio, 200, "{\"usuario\":" + Respuestas.textoJson(usuario.get()) + "}");
     }
 
+    /**
+     * {@code GET /api/admin/dashboard}: devuelve los contadores del panel.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
+     */
     private void consultarDashboard(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "GET")) {
             return;
@@ -362,13 +463,18 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * Opens the console menu. The session was already checked by the admin filter; the
-     * launcher only runs for loopback requests on a supported OS and receives no request data.
+     * Abre el menú de consola. La sesión ya la verificó el filtro de admin; el lanzador solo se
+     * ejecuta para peticiones desde loopback en un sistema operativo compatible y no recibe ningún
+     * dato de la petición.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
      */
     private void abrirConsola(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "POST")) {
             return;
         }
+        // [Seguridad] solo se acepta una petición hecha desde la misma PC del servidor.
         InetSocketAddress remota = intercambio.getRemoteAddress();
         if (remota == null || remota.getAddress() == null || !esDireccionLocal.test(remota.getAddress())) {
             enviarError(intercambio, 403, ERROR_CONSOLA_REMOTA);
@@ -389,9 +495,12 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * Lists the active vehicles of the type in the {@code tipo} query parameter through the
-     * same business layer as the console menu (S11). The session was already checked by the
-     * admin filter.
+     * Lista los vehículos activos del tipo indicado en el parámetro {@code tipo} a través de la
+     * misma capa de negocio que el menú de consola (S11). La sesión ya la verificó el filtro de
+     * admin.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
      */
     private void consultarVehiculos(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "GET")) {
@@ -408,6 +517,7 @@ final class ManejadorApiAdmin implements HttpHandler {
             enviarError(intercambio, 400, ERROR_TIPO_FALTANTE);
             return;
         }
+        // Nombre completo modelo.TipoVehiculo: el import TipoVehiculo de este archivo es el record de catalogo.
         Optional<modelo.TipoVehiculo> tipo = Arrays.stream(modelo.TipoVehiculo.values())
                 .filter(candidato -> candidato.name().equals(valor))
                 .findFirst();
@@ -427,9 +537,12 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * Lists the unit conditions with their mileage rule and how many active vehicles have each
-     * one, through the same business layer as the console menu (S12). The session was already
-     * checked by the admin filter.
+     * Lista las condiciones de unidad con su regla de kilometraje y cuántos vehículos activos tiene
+     * cada una, a través de la misma capa de negocio que el menú de consola (S12). La sesión ya la
+     * verificó el filtro de admin.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
      */
     private void consultarCondiciones(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "GET")) {
@@ -446,7 +559,13 @@ final class ManejadorApiAdmin implements HttpHandler {
         Respuestas.enviarJson(intercambio, 200, json);
     }
 
-    /** Renders the conditions, in enum order, with their mileage rule (RN17) and vehicle count. */
+    /**
+     * Convierte las condiciones, en el orden del enum, con su regla de kilometraje (RN17) y la
+     * cantidad de vehículos.
+     *
+     * @param conteo [Colecciones] cantidad de vehículos activos por condición
+     * @return el arreglo JSON
+     */
     static String jsonCondiciones(Map<Condicion, Long> conteo) {
         StringBuilder json = new StringBuilder("[");
         for (Map.Entry<Condicion, Long> entrada : conteo.entrySet()) {
@@ -461,9 +580,12 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * Lists the unit states with how many active vehicles have each one, through the same
-     * business layer as the console menu (S13). The session was already checked by the admin
-     * filter.
+     * Lista los estados de unidad con cuántos vehículos activos tiene cada uno, a través de la
+     * misma capa de negocio que el menú de consola (S13). La sesión ya la verificó el filtro de
+     * admin.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
      */
     private void consultarEstados(HttpExchange intercambio) throws IOException {
         if (!soloMetodo(intercambio, "GET")) {
@@ -480,7 +602,12 @@ final class ManejadorApiAdmin implements HttpHandler {
         Respuestas.enviarJson(intercambio, 200, json);
     }
 
-    /** Renders the states, in enum order, with their vehicle count. */
+    /**
+     * Convierte los estados, en el orden del enum, con su cantidad de vehículos.
+     *
+     * @param conteo [Colecciones] cantidad de vehículos activos por estado
+     * @return el arreglo JSON
+     */
     static String jsonEstados(Map<EstadoUnidad, Long> conteo) {
         StringBuilder json = new StringBuilder("[");
         for (Map.Entry<EstadoUnidad, Long> entrada : conteo.entrySet()) {
@@ -493,7 +620,12 @@ final class ManejadorApiAdmin implements HttpHandler {
         return json.append(']').toString();
     }
 
-    /** Mileage rule of the condition (RN17): new units have 0 km, used units more. */
+    /**
+     * Regla de kilometraje de la condición (RN17): las unidades nuevas tienen 0 km, las usadas más.
+     *
+     * @param condicion condición de la unidad
+     * @return el texto de la regla
+     */
     private static String reglaKilometraje(Condicion condicion) {
         return switch (condicion) {
             case NUEVA -> "0 km";
@@ -502,8 +634,14 @@ final class ManejadorApiAdmin implements HttpHandler {
     }
 
     /**
-     * Renders vehicles as a JSON array: the common fields plus the ones of each type, enums as
-     * their descriptions (e.g. "Sedán", "4x4"). The internal id is never included (S10, S11).
+     * Convierte vehículos en un arreglo JSON: los campos comunes más los de cada tipo, los enums
+     * como sus descripciones (p. ej. "Sedán", "4x4"). Nunca incluye el id interno (S10, S11).
+     *
+     * <p>[Polimorfismo] recibe una lista de {@link Vehiculo} (superclase) y usa {@code instanceof}
+     * con pattern matching para agregar los campos de cada subclase.
+     *
+     * @param vehiculos vehículos a convertir
+     * @return el arreglo JSON
      */
     static String jsonVehiculos(List<Vehiculo> vehiculos) {
         StringBuilder json = new StringBuilder("[");
@@ -534,26 +672,66 @@ final class ManejadorApiAdmin implements HttpHandler {
         return json.append(']').toString();
     }
 
-    /** JSON string of the text, or {@code null}. */
+    /**
+     * Cadena JSON del texto, o {@code null}.
+     *
+     * @param texto texto, o null
+     * @return el texto JSON, o {@code null} literal
+     */
     private static String textoONulo(String texto) {
         return texto == null ? "null" : Respuestas.textoJson(texto);
     }
 
-    /** JSON string of the enum description, or {@code null}. */
+    /**
+     * Cadena JSON de la descripción del enum, o {@code null}.
+     *
+     * <p>[Polimorfismo] acepta cualquier valor que implemente la [Interfaz] {@link Descriptible}.
+     *
+     * @param valor valor a describir, o null
+     * @return el texto JSON, o {@code null} literal
+     */
     private static String descripcion(Descriptible valor) {
         return valor == null ? "null" : Respuestas.textoJson(valor.getDescripcion());
     }
 
+    /**
+     * Envía un error JSON {@code {"error":"..."}}.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @param codigo      código de estado HTTP
+     * @param mensaje     mensaje para el usuario
+     * @throws IOException si falla el envío
+     */
     private static void enviarError(HttpExchange intercambio, int codigo, String mensaje) throws IOException {
         Respuestas.enviarJson(intercambio, codigo, "{\"error\":" + Respuestas.textoJson(mensaje) + "}");
     }
 
-    /** Reads one catalog list already rendered as JSON. */
+    /**
+     * Lee un listado del catálogo ya convertido a JSON.
+     *
+     * <p>[Interfaz] funcional: se implementa con una lambda; existe porque los métodos del
+     * repositorio lanzan {@link SQLException}, que un {@code Supplier} común no admite.
+     */
     @FunctionalInterface
     private interface ConsultaJson {
+        /**
+         * Ejecuta la consulta y la convierte a JSON.
+         *
+         * @return el JSON
+         * @throws SQLException si falla la consulta
+         */
         String ejecutar() throws SQLException;
     }
 
+    /**
+     * Atiende un listado del catálogo: exige GET, ejecuta la consulta y envía el JSON, o 500 ante
+     * un error de base de datos.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @param descripcion nombre del listado, para el log
+     * @param consulta    consulta que produce el JSON
+     * @throws IOException si falla el envío
+     */
     private void consultarLista(HttpExchange intercambio, String descripcion, ConsultaJson consulta)
             throws IOException {
         if (!soloMetodo(intercambio, "GET")) {
@@ -574,6 +752,12 @@ final class ManejadorApiAdmin implements HttpHandler {
         Respuestas.enviarJson(intercambio, 200, json);
     }
 
+    /**
+     * Convierte las marcas en un arreglo JSON.
+     *
+     * @param marcas marcas a convertir
+     * @return el arreglo JSON
+     */
     static String jsonMarcas(List<Marca> marcas) {
         StringBuilder json = new StringBuilder("[");
         for (Marca marca : marcas) {
@@ -582,6 +766,7 @@ final class ManejadorApiAdmin implements HttpHandler {
                     .append(",\"makeIdVpic\":").append(marca.makeIdVpic())
                     .append(",\"nombre\":").append(Respuestas.textoJson(marca.nombre()))
                     .append(",\"tipos\":[");
+            // Arreglo JSON anidado con los nombres de los tipos de la marca.
             for (int i = 0; i < marca.tipos().size(); i++) {
                 json.append(i == 0 ? "" : ",").append(Respuestas.textoJson(marca.tipos().get(i)));
             }
@@ -592,6 +777,12 @@ final class ManejadorApiAdmin implements HttpHandler {
         return json.append(']').toString();
     }
 
+    /**
+     * Convierte los tipos de vehículo en un arreglo JSON.
+     *
+     * @param tipos tipos a convertir
+     * @return el arreglo JSON
+     */
     static String jsonTipos(List<TipoVehiculo> tipos) {
         StringBuilder json = new StringBuilder("[");
         for (TipoVehiculo tipo : tipos) {
@@ -606,6 +797,12 @@ final class ManejadorApiAdmin implements HttpHandler {
         return json.append(']').toString();
     }
 
+    /**
+     * Convierte los modelos en un arreglo JSON.
+     *
+     * @param modelos modelos a convertir
+     * @return el arreglo JSON
+     */
     static String jsonModelos(List<Modelo> modelos) {
         StringBuilder json = new StringBuilder("[");
         for (Modelo modelo : modelos) {
@@ -620,12 +817,25 @@ final class ManejadorApiAdmin implements HttpHandler {
         return json.append(']').toString();
     }
 
+    /**
+     * Agrega una coma si el arreglo JSON ya tiene algún elemento (es decir, si no es solo "[").
+     *
+     * @param json arreglo JSON en construcción
+     */
     private static void separar(StringBuilder json) {
         if (json.length() > 1) {
             json.append(',');
         }
     }
 
+    /**
+     * Exige un método HTTP; si no coincide responde 405 con la cabecera {@code Allow}.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @param metodo      método exigido
+     * @return true si el método coincide; false si ya se respondió 405
+     * @throws IOException si falla el envío
+     */
     private static boolean soloMetodo(HttpExchange intercambio, String metodo) throws IOException {
         if (metodo.equals(intercambio.getRequestMethod())) {
             return true;
@@ -635,26 +845,44 @@ final class ManejadorApiAdmin implements HttpHandler {
         return false;
     }
 
+    /**
+     * Envía 404 en JSON.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @throws IOException si falla el envío
+     */
     private static void noEncontrado(HttpExchange intercambio) throws IOException {
         Respuestas.enviarJson(intercambio, 404, "{\"error\":\"no encontrado\"}");
     }
 
-    /** True for {@code application/x-www-form-urlencoded}, with or without parameters. */
+    /**
+     * Es true para {@code application/x-www-form-urlencoded}, con o sin parámetros.
+     *
+     * @param tipoContenido valor de la cabecera {@code Content-Type}, o null
+     * @return true si es un formulario
+     */
     static boolean esFormulario(String tipoContenido) {
         if (tipoContenido == null) {
             return false;
         }
+        // Se ignora lo que sigue al ";" (p. ej. "; charset=UTF-8") y se compara sin mayúsculas.
         int puntoYComa = tipoContenido.indexOf(';');
         String tipo = puntoYComa < 0 ? tipoContenido : tipoContenido.substring(0, puntoYComa);
         return TIPO_FORMULARIO.equals(tipo.trim().toLowerCase(Locale.ROOT));
     }
 
     /**
-     * Decodes a UTF-8 form body. Returns null when it is malformed (bad percent
-     * encoding) or repeats a field, so ambiguous input is rejected.
+     * Decodifica un cuerpo de formulario en UTF-8. Devuelve null cuando está mal formado
+     * (codificación porcentual incorrecta) o repite un campo, así se rechaza la entrada ambigua.
+     *
+     * <p>[Colecciones] arma un {@link HashMap} de campo a valor.
+     *
+     * @param cuerpo texto {@code clave=valor&clave=valor} (también sirve para una query string)
+     * @return los campos decodificados, o null si el texto es inválido
      */
     static Map<String, String> leerFormulario(String cuerpo) {
         Map<String, String> campos = new HashMap<>();
+        // Cada par "clave=valor" va separado por "&"; un par sin "=" es una clave con valor vacío.
         for (String par : cuerpo.split("&")) {
             if (par.isEmpty()) {
                 continue;
@@ -663,11 +891,13 @@ final class ManejadorApiAdmin implements HttpHandler {
             String clave = igual < 0 ? par : par.substring(0, igual);
             String valor = igual < 0 ? "" : par.substring(igual + 1);
             try {
+                // URLDecoder convierte "%C3%B1" en "ñ" y "+" en espacio.
                 clave = URLDecoder.decode(clave, StandardCharsets.UTF_8);
                 valor = URLDecoder.decode(valor, StandardCharsets.UTF_8);
             } catch (IllegalArgumentException e) {
                 return null;
             }
+            // putIfAbsent devuelve el valor previo: si ya existía, el campo está repetido.
             if (campos.putIfAbsent(clave, valor) != null) {
                 return null;
             }

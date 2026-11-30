@@ -17,45 +17,79 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Employees of the {@code /admin} Vendedores, Administrativos and Empleados pages, through
- * {@link ServicioEmpleados}. An employee is always identified by its legajo; its internal id
- * and its password hash are never sent. There is no delete: an employee is enabled or disabled
- * (logical baja) in the edit. The session was already checked by the admin filter, which also
- * names the logged-in administrator.
+ * Empleados de las páginas Vendedores, Administrativos y Empleados de {@code /admin}, a través de
+ * {@link ServicioEmpleados}. Un empleado siempre se identifica por su legajo; su id interno y el
+ * hash de su contraseña nunca se envían. No hay borrado: un empleado se habilita o deshabilita
+ * (baja lógica) en la edición. La sesión ya la verificó el filtro de admin, que además indica qué
+ * administrador inició sesión.
  * <ul>
- *   <li>{@code GET /api/admin/empleados[?funcion=VENTA|ADMINISTRATIVA]} — employees of the
- *       función, or all of them, enabled and disabled alike.</li>
- *   <li>{@code GET /api/admin/empleados/detalle?legajo=} — one employee; 404 when there is none.</li>
- *   <li>{@code POST /api/admin/empleados/alta} — form fields legajo, nombre, apellido, funcion
- *       and, for an administrator, nombreUsuario, contrasena and confirmacion; 201
- *       {@code {"ok":true,"legajo"}}, 400 {@code {"error","campo"}} when a field is invalid or
- *       the legajo or user name is taken.</li>
- *   <li>{@code POST /api/admin/empleados/editar} — same fields plus habilitado ({@code true} or
- *       {@code false}); legajo picks the employee and cannot change, an empty password keeps the
- *       current one; 200, 400, or 404 when no employee has the legajo.</li>
+ *   <li>{@code GET /api/admin/empleados[?funcion=VENTA|ADMINISTRATIVA]} — los empleados de la
+ *       función, o todos, tanto habilitados como deshabilitados.</li>
+ *   <li>{@code GET /api/admin/empleados/detalle?legajo=} — un empleado; 404 cuando no existe.</li>
+ *   <li>{@code POST /api/admin/empleados/alta} — campos de formulario legajo, nombre, apellido,
+ *       funcion y, para un administrador, nombreUsuario, contrasena y confirmacion; 201
+ *       {@code {"ok":true,"legajo"}}, 400 {@code {"error","campo"}} cuando un campo es inválido o
+ *       el legajo o el nombre de usuario ya están en uso.</li>
+ *   <li>{@code POST /api/admin/empleados/editar} — los mismos campos más habilitado ({@code true}
+ *       o {@code false}); el legajo elige al empleado y no puede cambiar, una contraseña vacía
+ *       conserva la actual; 200, 400, o 404 cuando ningún empleado tiene ese legajo.</li>
  * </ul>
- * A database error answers 500 {@code {"ok":false}}. Passwords are never logged.
+ * Un error de base de datos responde 500 {@code {"ok":false}}. Las contraseñas nunca se registran
+ * en el log.
+ *
+ * <p>[Capa de presentación: web] Diseño vs. Negocio: esta clase solo lee la petición HTTP, arma el
+ * JSON y elige el código de estado; las reglas (legajo único, contraseña obligatoria para un
+ * administrador, no deshabilitarse a sí mismo, etc.) viven en la capa de negocio
+ * {@link ServicioEmpleados}, que la consola también reutiliza.
+ *
+ * <p>[Excepciones] cada excepción del negocio se traduce a un código HTTP en
+ * {@link #ejecutar(HttpExchange, String, Operacion)}: {@link DatoInvalidoException} → 400,
+ * {@link EmpleadoNoEncontradoException} → 404, otra {@link ExcepcionNegocio} → 400,
+ * {@link PersistenciaException} → 500.
+ *
+ * <p>[Patrón de diseño: Inyección de dependencias] recibe el servicio por constructor.
  */
 final class AbmEmpleadosAdmin {
 
+    /** Ruta del listado. */
     static final String RUTA_LISTA = "/api/admin/empleados";
+    /** Ruta del detalle por legajo. */
     static final String RUTA_DETALLE = "/api/admin/empleados/detalle";
+    /** Ruta del alta. */
     static final String RUTA_ALTA = "/api/admin/empleados/alta";
+    /** Ruta de la edición. */
     static final String RUTA_EDITAR = "/api/admin/empleados/editar";
 
+    /** Mensaje para una petición que no se puede leer como formulario. */
     static final String ERROR_FORMULARIO = "Datos del formulario inválidos.";
+    /** Mensaje para una función desconocida. */
     static final String ERROR_FUNCION = "Función inválida. Use VENTA o ADMINISTRATIVA.";
 
+    /** Cuerpo de la respuesta 500. */
     private static final String RECHAZO = "{\"ok\":false}";
 
+    /** Capa de negocio de empleados. */
     private final ServicioEmpleados servicio;
 
+    /**
+     * Crea el módulo.
+     *
+     * @param servicio capa de negocio de empleados
+     */
     AbmEmpleadosAdmin(ServicioEmpleados servicio) {
         this.servicio = servicio;
     }
 
-    /** Answers the request when the path is one of these endpoints; false otherwise. */
+    /**
+     * Responde la petición cuando la ruta es uno de estos endpoints.
+     *
+     * @param ruta        ruta exacta de la petición
+     * @param intercambio petición y respuesta HTTP
+     * @return true si la ruta pertenece a este módulo (y ya se respondió); false en otro caso
+     * @throws IOException si falla el envío
+     */
     boolean atender(String ruta, HttpExchange intercambio) throws IOException {
+        // Cada ruta indica su método y, como lambda, la operación que arma la respuesta.
         switch (ruta) {
             case RUTA_LISTA -> ejecutar(intercambio, "GET", () -> listar(parametros(intercambio)));
             case RUTA_DETALLE -> ejecutar(intercambio, "GET", () -> detalle(parametros(intercambio)));
@@ -68,24 +102,67 @@ final class AbmEmpleadosAdmin {
         return true;
     }
 
+    /**
+     * Respuesta ya decidida: código de estado y cuerpo JSON.
+     *
+     * <p>[Record] inmutable.
+     *
+     * @param codigo código de estado HTTP
+     * @param json   cuerpo JSON
+     */
     private record Respuesta(int codigo, String json) {
     }
 
+    /**
+     * Operación de un endpoint.
+     *
+     * <p>[Interfaz] funcional: cada endpoint se pasa como lambda a
+     * {@link #ejecutar(HttpExchange, String, Operacion)}.
+     */
     @FunctionalInterface
     private interface Operacion {
+        /**
+         * Ejecuta la operación y arma su respuesta.
+         *
+         * @return la respuesta a enviar
+         * @throws IOException        si falla la lectura de la petición
+         * @throws ExcepcionNegocio   si el negocio rechaza la operación
+         * @throws SolicitudInvalida  si la petición no se puede leer
+         */
         Respuesta ejecutar() throws IOException, ExcepcionNegocio, SolicitudInvalida;
     }
 
-    /** A request that cannot be read (bad encoding, too large, not a form), with its status. */
+    /**
+     * Una petición que no se puede leer (codificación incorrecta, demasiado grande, no es un
+     * formulario), con su código de estado.
+     *
+     * <p>[Herencia] [Excepciones] excepción chequeada propia que extiende {@link Exception}.
+     */
     private static final class SolicitudInvalida extends Exception {
+        /** Código de estado HTTP a responder. */
         private final int codigo;
 
+        /**
+         * Crea la excepción.
+         *
+         * @param codigo  código de estado HTTP
+         * @param mensaje mensaje para el usuario
+         */
         SolicitudInvalida(int codigo, String mensaje) {
             super(mensaje);
             this.codigo = codigo;
         }
     }
 
+    /**
+     * Verifica el método, ejecuta la operación y envía su respuesta, traduciendo cada excepción a
+     * su código HTTP.
+     *
+     * @param intercambio petición y respuesta HTTP
+     * @param metodo      método HTTP exigido
+     * @param operacion   operación del endpoint
+     * @throws IOException si falla el envío
+     */
     private static void ejecutar(HttpExchange intercambio, String metodo, Operacion operacion) throws IOException {
         if (!metodo.equals(intercambio.getRequestMethod())) {
             intercambio.getResponseHeaders().set("Allow", metodo);
@@ -93,6 +170,7 @@ final class AbmEmpleadosAdmin {
             return;
         }
         Respuesta respuesta;
+        // El orden de los catch importa: primero las subclases, al final ExcepcionNegocio en general.
         try {
             respuesta = operacion.ejecutar();
         } catch (SolicitudInvalida e) {
@@ -104,7 +182,7 @@ final class AbmEmpleadosAdmin {
         } catch (ExcepcionNegocio e) {
             respuesta = new Respuesta(400, error(e.getMessage(), null));
         } catch (PersistenciaException | IllegalStateException e) {
-            // Only the path and the cause: the body may carry a password.
+            // Solo la ruta y la causa: el cuerpo puede traer una contraseña.
             System.err.println("Admin employee " + intercambio.getRequestURI().getPath() + ": " + e.getMessage());
             respuesta = new Respuesta(500, RECHAZO);
         }
@@ -113,16 +191,37 @@ final class AbmEmpleadosAdmin {
 
     // --- Endpoints ---
 
+    /**
+     * {@code GET /api/admin/empleados}: lista los empleados, opcionalmente de una función.
+     *
+     * @param parametros parámetros de la query
+     * @return 200 con el arreglo JSON
+     * @throws DatoInvalidoException si la función es desconocida
+     */
     private Respuesta listar(Map<String, String> parametros) throws DatoInvalidoException {
         String valor = parametros.get("funcion");
         FuncionEmpleado funcion = valor == null || valor.isEmpty() ? null : funcion(valor);
         return new Respuesta(200, jsonLista(servicio.listar(funcion)));
     }
 
+    /**
+     * {@code GET /api/admin/empleados/detalle}: un empleado por legajo.
+     *
+     * @param parametros parámetros de la query
+     * @return 200 con el objeto JSON
+     * @throws ExcepcionNegocio si no existe el empleado o el legajo es inválido
+     */
     private Respuesta detalle(Map<String, String> parametros) throws ExcepcionNegocio {
         return new Respuesta(200, json(servicio.buscarPorLegajo(parametros.get("legajo"))));
     }
 
+    /**
+     * {@code POST /api/admin/empleados/alta}: registra un empleado.
+     *
+     * @param campos campos del formulario
+     * @return 201 con el legajo
+     * @throws ExcepcionNegocio si algún dato no cumple las reglas
+     */
     private Respuesta alta(Map<String, String> campos) throws ExcepcionNegocio {
         Empleado empleado = servicio.registrar(campos.get("legajo"), campos.get("nombre"), campos.get("apellido"),
                 funcionDelFormulario(campos.get("funcion")), campos.get("nombreUsuario"),
@@ -130,6 +229,14 @@ final class AbmEmpleadosAdmin {
         return new Respuesta(201, ok(empleado));
     }
 
+    /**
+     * {@code POST /api/admin/empleados/editar}: modifica un empleado.
+     *
+     * @param campos        campos del formulario
+     * @param usuarioSesion usuario del administrador que inició sesión
+     * @return 200 con el legajo
+     * @throws ExcepcionNegocio si algún dato no cumple las reglas o no existe el empleado
+     */
     private Respuesta editar(Map<String, String> campos, String usuarioSesion) throws ExcepcionNegocio {
         Empleado empleado = servicio.modificar(campos.get("legajo"), campos.get("nombre"), campos.get("apellido"),
                 funcionDelFormulario(campos.get("funcion")), campos.get("nombreUsuario"),
@@ -138,20 +245,41 @@ final class AbmEmpleadosAdmin {
         return new Respuesta(200, ok(empleado));
     }
 
-    // --- Form values ---
+    // --- Valores del formulario ---
 
+    /**
+     * Convierte el texto en la constante de {@link FuncionEmpleado} con ese nombre exacto.
+     *
+     * @param valor nombre de la función
+     * @return la función
+     * @throws DatoInvalidoException si no hay ninguna con ese nombre
+     */
     private static FuncionEmpleado funcion(String valor) throws DatoInvalidoException {
+        // Stream sobre los valores del enum: el primero cuyo nombre coincide, o la excepción.
         return Arrays.stream(FuncionEmpleado.values())
                 .filter(funcion -> funcion.name().equals(valor))
                 .findFirst()
                 .orElseThrow(() -> new DatoInvalidoException("funcion", ERROR_FUNCION));
     }
 
-    /** Función of the form; empty is null so the service reports it as missing. */
+    /**
+     * Función del formulario; un valor vacío es null para que el servicio la informe como faltante.
+     *
+     * @param valor texto del campo, o null
+     * @return la función, o null
+     * @throws DatoInvalidoException si el valor no es una función conocida
+     */
     private static FuncionEmpleado funcionDelFormulario(String valor) throws DatoInvalidoException {
         return valor == null || valor.isEmpty() ? null : funcion(valor);
     }
 
+    /**
+     * Lee el campo {@code habilitado}.
+     *
+     * @param valor {@code "true"} o {@code "false"}
+     * @return el valor booleano
+     * @throws DatoInvalidoException si el valor es otro
+     */
     private static boolean habilitado(String valor) throws DatoInvalidoException {
         if ("true".equals(valor)) {
             return true;
@@ -162,18 +290,36 @@ final class AbmEmpleadosAdmin {
         throw new DatoInvalidoException("habilitado", "Elija Habilitado o Deshabilitado.");
     }
 
+    /**
+     * Convierte una contraseña en {@code char[]}, como espera el servicio.
+     *
+     * @param valor texto del campo, o null
+     * @return los caracteres; vacío si el campo falta
+     */
     private static char[] clave(String valor) {
         return valor == null ? new char[0] : valor.toCharArray();
     }
 
-    /** User name of the logged-in administrator, set by {@link FiltroSesion}. */
+    /**
+     * Nombre de usuario del administrador que inició sesión, guardado por {@link FiltroSesion}.
+     *
+     * @param intercambio petición HTTP
+     * @return el nombre de usuario, o null
+     */
     private static String usuario(HttpExchange intercambio) {
         Object usuario = intercambio.getAttribute(FiltroSesion.ATRIBUTO_USUARIO);
         return usuario instanceof String texto ? texto : null;
     }
 
-    // --- Request reading ---
+    // --- Lectura de la petición ---
 
+    /**
+     * Lee los parámetros de la query.
+     *
+     * @param intercambio petición HTTP
+     * @return los parámetros decodificados
+     * @throws SolicitudInvalida 400 si la query está mal codificada
+     */
     private static Map<String, String> parametros(HttpExchange intercambio) throws SolicitudInvalida {
         String consulta = intercambio.getRequestURI().getRawQuery();
         Map<String, String> parametros = ManejadorApiAdmin.leerFormulario(consulta == null ? "" : consulta);
@@ -183,10 +329,20 @@ final class AbmEmpleadosAdmin {
         return parametros;
     }
 
+    /**
+     * Lee el cuerpo como formulario {@code application/x-www-form-urlencoded}.
+     *
+     * @param intercambio petición HTTP
+     * @return los campos decodificados
+     * @throws IOException       si falla la lectura del cuerpo
+     * @throws SolicitudInvalida 415 si no es un formulario, 413 si es demasiado grande, 400 si está
+     *                           mal codificado
+     */
     private static Map<String, String> formulario(HttpExchange intercambio) throws IOException, SolicitudInvalida {
         if (!ManejadorApiAdmin.esFormulario(intercambio.getRequestHeaders().getFirst("Content-Type"))) {
             throw new SolicitudInvalida(415, ERROR_FORMULARIO);
         }
+        // Se lee un byte más que el máximo para detectar un cuerpo demasiado grande.
         byte[] cuerpo;
         try (InputStream entrada = intercambio.getRequestBody()) {
             cuerpo = entrada.readNBytes(ManejadorApiAdmin.CUERPO_MAXIMO + 1);
@@ -203,15 +359,27 @@ final class AbmEmpleadosAdmin {
 
     // --- JSON ---
 
+    /**
+     * Convierte una lista de empleados en un arreglo JSON.
+     *
+     * @param empleados empleados a convertir
+     * @return el arreglo JSON
+     */
     static String jsonLista(List<Empleado> empleados) {
         StringBuilder json = new StringBuilder("[");
+        // Coma antes de cada elemento salvo el primero (cuando el texto todavía es solo "[").
         for (Empleado empleado : empleados) {
             json.append(json.length() > 1 ? "," : "").append(json(empleado));
         }
         return json.append(']').toString();
     }
 
-    /** One employee: no internal id and never the password hash. */
+    /**
+     * Un empleado en JSON: sin id interno y nunca el hash de la contraseña.
+     *
+     * @param empleado empleado a convertir
+     * @return el objeto JSON
+     */
     static String json(Empleado empleado) {
         return "{\"legajo\":" + Respuestas.textoJson(empleado.legajo())
                 + ",\"nombre\":" + Respuestas.textoJson(empleado.nombre())
@@ -223,10 +391,23 @@ final class AbmEmpleadosAdmin {
                 + ",\"estado\":" + Respuestas.textoJson(empleado.habilitado() ? "Habilitado" : "Deshabilitado") + "}";
     }
 
+    /**
+     * Respuesta de éxito {@code {"ok":true,"legajo":"..."}}.
+     *
+     * @param empleado empleado guardado
+     * @return el objeto JSON
+     */
     private static String ok(Empleado empleado) {
         return "{\"ok\":true,\"legajo\":" + Respuestas.textoJson(empleado.legajo()) + "}";
     }
 
+    /**
+     * Cuerpo de error {@code {"error":"...","campo":"..."}}.
+     *
+     * @param mensaje mensaje para el usuario
+     * @param campo   campo con el error, o null
+     * @return el objeto JSON
+     */
     private static String error(String mensaje, String campo) {
         return "{\"error\":" + Respuestas.textoJson(mensaje)
                 + (campo == null ? "" : ",\"campo\":" + Respuestas.textoJson(campo)) + "}";

@@ -4,17 +4,35 @@ import java.sql.SQLException;
 import java.util.List;
 
 /**
- * Reads the local catalog (brands, vehicle types and models) for the {@code /admin}
- * modules. Every method is read-only: it never changes any data.
+ * Lee el catálogo local (marcas, tipos de vehículo y modelos) para los módulos de
+ * {@code /admin}. Todos los métodos son de solo lectura: nunca modifican datos.
+ *
+ * <p>[Interfaz] la implementa {@link RepositorioCatalogoJdbc}. [Patrón de diseño: Repository/DAO]
+ * aísla el SQL del resto de la aplicación.
  */
 public interface RepositorioCatalogo {
 
-    /** Every brand with its vehicle types, ordered by name. */
+    /**
+     * Lista todas las marcas con sus tipos de vehículo, ordenadas por nombre.
+     *
+     * @return las marcas, incluidas las deshabilitadas y las dadas de baja
+     * @throws SQLException si falla la consulta a la base
+     */
     List<Marca> listarMarcas() throws SQLException;
 
-    /** The vehicle types with their brand and model counts, ordered by id. */
+    /**
+     * Lista los tipos de vehículo con sus cantidades de marcas y modelos, ordenados por id.
+     *
+     * @return los tipos de vehículo
+     * @throws SQLException si falla la consulta a la base
+     */
     List<TipoVehiculo> listarTiposVehiculo() throws SQLException;
 
-    /** Every model with its brand and type, ordered by brand, model name and type. */
+    /**
+     * Lista todos los modelos con su marca y tipo, ordenados por marca, nombre de modelo y tipo.
+     *
+     * @return los modelos, incluidos los dados de baja
+     * @throws SQLException si falla la consulta a la base
+     */
     List<Modelo> listarModelos() throws SQLException;
 }
