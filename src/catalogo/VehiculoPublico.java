@@ -12,14 +12,32 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 /**
- * An available unit as the front office shows it (S6). It carries no internal id and no serial
- * number: the public page only needs what a buyer reads on the card. The type fields that do not
- * apply to {@link #tipo()} are null (carroceria for cars; cabina and traccion for pickups; estilo
- * and cilindrada for motorcycles), as are values loaded before the D11 lists existed.
+ * Una unidad disponible tal como la muestra el frontoffice (S6). No lleva id interno ni número de
+ * serie: la página pública solo necesita lo que un comprador lee en la tarjeta. Los campos de tipo
+ * que no corresponden a {@link #tipo()} son null (carroceria para autos; cabina y traccion para
+ * camionetas; estilo y cilindrada para motocicletas), al igual que los valores cargados antes de
+ * que existieran las listas de D11.
  *
- * @param marcaId id of the unit's brand (a public id: the brand pages already use it)
- * @param marca   name of the unit's brand, for the full catalog cards (L6)
- * @param imagen server path of the web image ({@code /img/vehiculos/<uuid>.<ext>}) or null
+ * <p>[Record] clase inmutable de datos. [Wrapper] {@code cilindrada} es {@link Integer} para
+ * admitir {@code null}, y el precio usa {@link BigDecimal} para no perder exactitud.
+ *
+ * @param marcaId     id de la marca de la unidad (un id público: las páginas de marca ya lo usan)
+ * @param marca       nombre de la marca de la unidad, para las tarjetas del catálogo completo (L6)
+ * @param tipo        tipo de vehículo de la unidad
+ * @param modelo      nombre del modelo
+ * @param anio        año de fabricación
+ * @param color       color, o null
+ * @param condicion   condición (0 km o usado)
+ * @param kilometraje kilómetros recorridos
+ * @param precio      precio de venta
+ * @param transmision transmisión, o null
+ * @param carroceria  carrocería (solo automóviles), o null
+ * @param cabina      cabina (solo camionetas), o null
+ * @param traccion    tracción (solo camionetas), o null
+ * @param estilo      estilo (solo motocicletas), o null
+ * @param cilindrada  cilindrada en cc (solo motocicletas), o null
+ * @param imagen      ruta de la imagen web en el servidor ({@code /img/vehiculos/<uuid>.<ext>}) o
+ *                    null
  */
 public record VehiculoPublico(int marcaId, String marca, TipoVehiculo tipo, String modelo, int anio, String color,
                               Condicion condicion, int kilometraje, BigDecimal precio,
@@ -27,6 +45,11 @@ public record VehiculoPublico(int marcaId, String marca, TipoVehiculo tipo, Stri
                               Traccion traccion, EstiloMotocicleta estilo, Integer cilindrada,
                               String imagen) {
 
+    /**
+     * Constructor compacto: exige los datos que toda tarjeta muestra.
+     *
+     * @throws NullPointerException si marca, tipo, modelo, condicion o precio es null
+     */
     public VehiculoPublico {
         Objects.requireNonNull(marca);
         Objects.requireNonNull(tipo);

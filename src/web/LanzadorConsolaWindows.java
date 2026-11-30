@@ -6,40 +6,48 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Real {@link LanzadorConsola}: opens a new Windows terminal window running
+ * {@link LanzadorConsola} real: abre una nueva ventana de terminal de Windows que ejecuta
  * {@code consola.AppConsola} (T6, S8).
  *
- * <p>The command is fixed and never contains request data:
+ * <p>[Seguridad] el comando es fijo y nunca contiene datos de la petición:
  * {@code cmd /c start "ADA - Menú consola" cmd /k "chcp 65001 >nul & "<java.home>\bin\java"
- * -cp "<java.class.path>" consola.AppConsola"}. The inner command is passed as one
- * quoted argument so the outer {@code cmd} does not run the {@code &} part itself; the
- * inner {@code cmd /k} strips those outer quotes and runs it in the new window. The java
- * executable and the classpath are the ones of the server process, and the working
- * directory is {@code user.dir} so the menu finds the {@code .env} file.
+ * -cp "<java.class.path>" consola.AppConsola"}. El comando interno se pasa como un único argumento
+ * entre comillas para que el {@code cmd} externo no ejecute él mismo la parte del {@code &}; el
+ * {@code cmd /k} interno quita esas comillas externas y lo ejecuta en la ventana nueva. El
+ * ejecutable de java y el classpath son los del proceso del servidor, y el directorio de trabajo
+ * es {@code user.dir} para que el menú encuentre el archivo {@code .env}.
+ *
+ * <p>[Polimorfismo] implementa la [Interfaz] {@link LanzadorConsola} y sobrescribe sus métodos.
  */
 public final class LanzadorConsolaWindows implements LanzadorConsola {
 
-    /** Title of the new terminal window. */
+    /** Título de la nueva ventana de terminal. */
     static final String TITULO_VENTANA = "ADA - Menú consola";
-    /** Entry point of the console menu. */
+    /** Punto de entrada del menú de consola. */
     static final String CLASE_CONSOLA = "consola.AppConsola";
 
+    /** Carpeta del JDK/JRE cuyo {@code bin\java} ejecuta el menú. */
     private final String javaHome;
+    /** Classpath que se pasa a {@code -cp}. */
     private final String classpath;
+    /** Directorio de trabajo de la nueva terminal. */
     private final File directorio;
+    /** Valor de la propiedad {@code os.name}. */
     private final String sistemaOperativo;
 
-    /** Launcher for the running server: its own java, classpath, working directory and OS. */
+    /** Crea el lanzador para el servidor en ejecución: su propio java, classpath, directorio de trabajo y sistema operativo. */
     public LanzadorConsolaWindows() {
         this(System.getProperty("java.home"), System.getProperty("java.class.path"),
                 new File(System.getProperty("user.dir")), System.getProperty("os.name", ""));
     }
 
     /**
-     * @param javaHome         JDK/JRE home whose {@code bin\java} runs the menu
-     * @param classpath        classpath given to {@code -cp}
-     * @param directorio       working directory of the new terminal
-     * @param sistemaOperativo value of {@code os.name}
+     * Crea un lanzador con valores explícitos (lo usan las pruebas del paquete).
+     *
+     * @param javaHome         carpeta del JDK/JRE cuyo {@code bin\java} ejecuta el menú
+     * @param classpath        classpath que se pasa a {@code -cp}
+     * @param directorio       directorio de trabajo de la nueva terminal
+     * @param sistemaOperativo valor de {@code os.name}
      */
     LanzadorConsolaWindows(String javaHome, String classpath, File directorio, String sistemaOperativo) {
         this.javaHome = javaHome;
@@ -48,26 +56,37 @@ public final class LanzadorConsolaWindows implements LanzadorConsola {
         this.sistemaOperativo = sistemaOperativo;
     }
 
-    /** True only on Windows, the only system with the {@code cmd start} command used here. */
+    /**
+     * Es true solo en Windows, el único sistema con el comando {@code cmd start} que se usa aquí.
+     *
+     * @return true si {@code os.name} empieza con "windows"
+     */
     @Override
     public boolean esSistemaSoportado() {
         return sistemaOperativo.toLowerCase(Locale.ROOT).startsWith("windows");
     }
 
     /**
-     * Builds, without starting it, the fixed process of S8.
+     * Arma, sin iniciarlo, el proceso fijo de S8.
      *
-     * @return process builder with the fixed command and {@code user.dir} as working directory
+     * @return el {@link ProcessBuilder} con el comando fijo y {@code user.dir} como directorio de
+     *         trabajo
      */
     ProcessBuilder construirProceso() {
         String java = javaHome + "\\bin\\java";
+        // chcp 65001 pasa la consola a UTF-8 para que se vean bien los acentos del menú.
         String comandoInterno = "chcp 65001 >nul & \"" + java + "\" -cp \"" + classpath + "\" " + CLASE_CONSOLA;
+        // Cada elemento de la lista es un argumento separado: no hay interpretación de un shell intermedio.
         List<String> comando = List.of("cmd", "/c", "start", "\"" + TITULO_VENTANA + "\"",
                 "cmd", "/k", "\"" + comandoInterno + "\"");
         return new ProcessBuilder(comando).directory(directorio);
     }
 
-    /** Starts the terminal; it is not waited for, the window lives on its own. */
+    /**
+     * Inicia la terminal; no se espera a que termine, la ventana vive por su cuenta.
+     *
+     * @throws IOException si no se puede iniciar el proceso
+     */
     @Override
     public void abrir() throws IOException {
         construirProceso().start();

@@ -3,18 +3,29 @@ package persistencia;
 import java.util.Optional;
 
 /**
- * The web image of a stock unit ({@code imagen_unidad}, D27, S7): one image per unit, the row
- * with {@code orden} 1, used only by the front office. The image file itself lives under
- * {@code frontend/img/vehiculos/}; this table keeps its public path.
+ * La imagen web de una unidad del stock (tabla {@code imagen_unidad}, D27, S7): una imagen por
+ * unidad, la fila con {@code orden} 1, que usa solo el frontoffice. El archivo de la imagen se
+ * guarda en {@code frontend/img/vehiculos/}; esta tabla guarda su ruta pública.
+ *
+ * <p>[Interfaz] contrato de acceso a datos; la implementación es
+ * {@link RepositorioImagenesUnidadJdbc}.
  */
 public interface RepositorioImagenesUnidad {
 
-    /** Public path of the unit's web image ({@code /img/vehiculos/<uuid>.<ext>}), or empty. */
+    /**
+     * Busca la ruta pública de la imagen web de la unidad.
+     *
+     * @param unidadId id de la unidad
+     * @return la ruta ({@code /img/vehiculos/<uuid>.<ext>}), o vacío si no tiene imagen
+     */
     Optional<String> buscarImagenWeb(long unidadId);
 
     /**
-     * Sets the unit's web image: replaces the path of its {@code orden} 1 row, or inserts that row
-     * when it has none. The previous file is not deleted.
+     * Define la imagen web de la unidad: reemplaza la ruta de su fila con {@code orden} 1, o
+     * inserta esa fila cuando no la tiene. El archivo anterior no se borra.
+     *
+     * @param unidadId id de la unidad
+     * @param ruta     ruta pública de la nueva imagen
      */
     void guardarImagenWeb(long unidadId, String ruta);
 }

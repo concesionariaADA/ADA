@@ -118,6 +118,16 @@ src/
 test/            pruebas JUnit, en la misma carpeta/paquete que la clase que prueban
 ```
 
+### Documentación del código (JavaDoc)
+
+Todo el código tiene JavaDoc y comentarios internos en español. Las etiquetas entre corchetes señalan los conceptos del TPI: `[Clase abstracta]`, `[Herencia]`, `[Polimorfismo]`, `[JavaBean]`, `[POJO]`, `[Interfaz]`, `[Enum]`, `[Genéricos]`, `[Excepción propia]`, `[Wrapper]`, `[Colecciones]`, `[Capa de negocio]`, `[Capa de datos]`, `[Patrón de diseño: ...]`. En `main`, `exception`, `modelo` y `persistencia/ConexionBaseDatos.java` cada línea de código está comentada.
+
+El sitio HTML está en `docs/javadoc/index.html`. Para regenerarlo (después de `mvn -q compile dependency:copy-dependencies -DincludeScope=runtime`):
+
+```
+javadoc -encoding UTF-8 -charset UTF-8 -docencoding UTF-8 -package -quiet -Xdoclint:all,-missing -d docs/javadoc -cp "target/dependency/*" -sourcepath src main modelo exception servicio persistencia consola empleados catalogo web
+```
+
 ### Pruebas
 
 `mvn test` corre las pruebas de Java (las de `test/`). Una de ellas consulta la base de Docker y se omite si la base no está levantada.
