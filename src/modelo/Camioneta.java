@@ -26,8 +26,10 @@ public class Camioneta extends Vehiculo {
     // Versión de serialización (Vehiculo implementa Serializable).
     private static final long serialVersionUID = 1L;
 
+    /** Cabina de la camioneta. */
     // Cabina de la camioneta (simple o doble); atributo propio.
     private TipoCabina cabina;
+    /** Tracción de la camioneta. */
     // Tracción de la camioneta (4x2 o 4x4); atributo propio.
     private Traccion traccion;
 
@@ -74,24 +76,44 @@ public class Camioneta extends Vehiculo {
         }
     }
 
+    /**
+     * Devuelve la cabina de la camioneta.
+     *
+     * @return la cabina, o {@code null} si no se cargó
+     */
     // [JavaBean] getter de la cabina.
     public TipoCabina getCabina() {
         // Devuelve la cabina.
         return cabina;
     }
 
+    /**
+     * Asigna la cabina sin validarla.
+     *
+     * @param cabina cabina a asignar
+     */
     // [JavaBean] setter de la cabina.
     public void setCabina(TipoCabina cabina) {
         // Asigna la cabina recibida al atributo.
         this.cabina = cabina;
     }
 
+    /**
+     * Devuelve la tracción de la camioneta.
+     *
+     * @return la tracción, o {@code null} si no se cargó
+     */
     // [JavaBean] getter de la tracción.
     public Traccion getTraccion() {
         // Devuelve la tracción.
         return traccion;
     }
 
+    /**
+     * Asigna la tracción sin validarla.
+     *
+     * @param traccion tracción a asignar
+     */
     // [JavaBean] setter de la tracción.
     public void setTraccion(Traccion traccion) {
         // Asigna la tracción recibida al atributo.

@@ -17,6 +17,10 @@ import java.util.Optional;
  */
 public final class RepositorioCredencialesJdbc implements RepositorioCredenciales {
 
+    /** Crea el repositorio; la conexión se abre en cada operación. */
+    public RepositorioCredencialesJdbc() {
+    }
+
     // Solo administradores activos con ese usuario exacto (comparación con "=", distingue mayúsculas).
     private static final String CONSULTA = "SELECT id, nombre_usuario, hash_contrasena FROM empleado"
             + " WHERE nombre_usuario = ? AND funcion = 'ADMINISTRATIVA' AND baja = false";

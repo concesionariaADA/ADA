@@ -14,10 +14,13 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum TipoVehiculo implements Descriptible {
 
+    /** Automóvil (id 1). */
     // Automóvil: id 1 en la tabla tipo_vehiculo.
     AUTOMOVIL(1, "Automóvil"),
+    /** Camioneta (id 2). */
     // Camioneta: id 2 en la tabla tipo_vehiculo.
     CAMIONETA(2, "Camioneta"),
+    /** Motocicleta (id 3). */
     // Motocicleta: id 3 en la tabla tipo_vehiculo.
     MOTOCICLETA(3, "Motocicleta");
 
@@ -34,7 +37,11 @@ public enum TipoVehiculo implements Descriptible {
         this.descripcion = descripcion;
     }
 
-    /** Id del tipo en la tabla {@code tipo_vehiculo}. */
+    /**
+     * Id del tipo en la tabla {@code tipo_vehiculo}.
+     *
+     * @return id del tipo en la base de datos
+     */
     public int getId() {
         // Devuelve el id guardado.
         return id;
@@ -50,6 +57,8 @@ public enum TipoVehiculo implements Descriptible {
     /**
      * Devuelve el tipo que tiene el id de base de datos indicado.
      *
+     * @param id id guardado en la tabla {@code tipo_vehiculo}
+     * @return el tipo que tiene ese id
      * @throws IllegalArgumentException si ningún tipo tiene ese id
      */
     // [Patrón de diseño: Factory Method estático] convierte el id guardado en la constante del enum.

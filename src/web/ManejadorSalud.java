@@ -16,6 +16,10 @@ import java.io.IOException;
  */
 final class ManejadorSalud implements HttpHandler {
 
+    /** Crea el manejador; no guarda estado. */
+    ManejadorSalud() {
+    }
+
     /**
      * Atiende la petición y siempre cierra el intercambio.
      *

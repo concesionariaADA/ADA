@@ -10,8 +10,10 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum TipoCabina implements Descriptible {
 
+    /** Cabina simple (una fila de asientos). */
     // Cabina simple (una fila de asientos).
     SIMPLE("Simple"),
+    /** Cabina doble (dos filas de asientos). */
     // Cabina doble (dos filas de asientos).
     DOBLE("Doble");
 
