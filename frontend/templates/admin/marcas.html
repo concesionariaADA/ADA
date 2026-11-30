@@ -29,6 +29,11 @@
 
     <div class="card">
       <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <p class="mb-0 text-muted">Las marcas habilitadas, con su logo, son las que muestra el front office.</p>
+          <button type="button" id="marca-alta" class="btn btn-success fw-semibold" disabled>Alta de marca</button>
+        </div>
+
         <form id="marcas-filtros" class="row g-2 align-items-end mb-3" role="search">
           <div class="col-12 col-md-6">
             <label class="form-label" for="marcas-buscar">Buscar marca</label>
@@ -56,6 +61,8 @@
                 <th scope="col">MakeId vPIC</th>
                 <th scope="col">Tipos de vehículo</th>
                 <th scope="col">Estado</th>
+                <th scope="col">Logo</th>
+                <th scope="col" class="text-center">Acción</th>
               </tr>
             </thead>
             <tbody id="marcas-filas"></tbody>

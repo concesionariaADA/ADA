@@ -12,11 +12,18 @@ import java.util.List;
  *                   type id: AUTOMOVIL, CAMIONETA, MOTOCICLETA
  * @param habilitada enabled for sale by the administrator (RN23)
  * @param baja       logically deleted (RN24)
+ * @param logoRuta   public path of its logo ({@code /img/marcas/<uuid>.<ext>}), or null;
+ *                   an enabled brand always has one (RN29)
  */
 public record Marca(int id, Integer makeIdVpic, String nombre, List<String> tipos,
-                    boolean habilitada, boolean baja) {
+                    boolean habilitada, boolean baja, String logoRuta) {
 
     public Marca {
         tipos = List.copyOf(tipos);
+    }
+
+    /** A brand without a logo. */
+    public Marca(int id, Integer makeIdVpic, String nombre, List<String> tipos, boolean habilitada, boolean baja) {
+        this(id, makeIdVpic, nombre, tipos, habilitada, baja, null);
     }
 }

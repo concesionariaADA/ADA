@@ -2,10 +2,15 @@ package com.ada;
 
 import com.ada.autenticacion.AlmacenSesiones;
 import com.ada.autenticacion.ServicioAutenticacion;
+import com.ada.catalogo.CatalogoPublicoJdbc;
+import com.ada.catalogo.HabilitacionMarcasJdbc;
 import com.ada.catalogo.RepositorioCatalogoJdbc;
 import com.ada.empleados.RepositorioCredencialesJdbc;
+import com.ada.empleados.RepositorioEmpleadosJdbc;
+import com.ada.empleados.ServicioEmpleados;
 import com.ada.panel.RepositorioPanelJdbc;
 import com.ada.persistencia.CatalogoVehiculosJdbc;
+import com.ada.persistencia.RepositorioImagenesUnidadJdbc;
 import com.ada.persistencia.RepositorioVehiculosJdbc;
 import com.ada.servicio.ServicioStock;
 import com.ada.servidor.FiltroSesion;
@@ -30,6 +35,10 @@ public final class Main {
                 // Same business layer as the console menu (S11): the web lists what the console loads.
                 new ServicioStock(new RepositorioVehiculosJdbc(), new CatalogoVehiculosJdbc()));
         servidor.configurarMenuConsola(new LanzadorConsolaWindows());
+        servidor.configurarEmpleados(new ServicioEmpleados(new RepositorioEmpleadosJdbc()));
+        servidor.configurarMarcas(new HabilitacionMarcasJdbc());
+        servidor.configurarImagenesVehiculos(new RepositorioImagenesUnidadJdbc());
+        servidor.configurarCatalogoPublico(new CatalogoPublicoJdbc());
         servidor.agregarFiltroAdmin(new FiltroSesion(autenticacion));
         servidor.iniciar();
         Runtime.getRuntime().addShutdownHook(new Thread(servidor::detener));

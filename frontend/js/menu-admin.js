@@ -30,6 +30,7 @@
     {
       titulo: "EMPLEADOS",
       items: [
+        { texto: "Empleados", url: "/admin/empleados" },
         { texto: "Vendedores", url: "/admin/vendedores" },
         { texto: "Administrativos", url: "/admin/administrativos" }
       ]

@@ -1,6 +1,7 @@
 package com.ada.servidor;
 
 import com.ada.autenticacion.ServicioAutenticacion;
+import com.ada.catalogo.HabilitacionMarcas;
 import com.ada.catalogo.Marca;
 import com.ada.catalogo.Modelo;
 import com.ada.catalogo.RepositorioCatalogo;
@@ -12,9 +13,11 @@ import com.ada.dominio.Descriptible;
 import com.ada.dominio.EstadoUnidad;
 import com.ada.dominio.Motocicleta;
 import com.ada.dominio.Vehiculo;
+import com.ada.empleados.ServicioEmpleados;
 import com.ada.panel.RepositorioPanel;
 import com.ada.panel.ResumenPanel;
 import com.ada.persistencia.PersistenciaException;
+import com.ada.persistencia.RepositorioImagenesUnidad;
 import com.ada.servicio.ServicioStock;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -48,7 +51,8 @@ import java.util.function.Predicate;
  *   <li>Catalog lists, only when a {@link RepositorioCatalogo} is given; each one answers
  *       a JSON array, or 500 {@code {"ok":false}} on a database error:
  *     <ul>
- *       <li>{@code GET /api/admin/marcas} — brands with their vehicle types, ordered by name.</li>
+ *       <li>{@code GET /api/admin/marcas} — brands with their vehicle types and logo path
+ *           ({@code logoRuta}, or null), ordered by name.</li>
  *       <li>{@code GET /api/admin/tipos-vehiculo} — vehicle types with brand and model counts.</li>
  *       <li>{@code GET /api/admin/modelos} — models with their brand and type.</li>
  *     </ul></li>
@@ -61,6 +65,17 @@ import java.util.function.Predicate;
  *       a JSON array with the fields of every vehicle plus those of its type, enums as their
  *       descriptions and never the internal id; 400 with an {@code error} message when the type
  *       is missing or invalid, 500 {@code {"ok":false}} on a database error.</li>
+ *   <li>{@code /api/admin/vehiculos/opciones|modelos|detalle|alta|editar} — alta, edición and
+ *       visualización of a vehicle by its serial number, see
+ *       {@link AbmVehiculosAdmin}; only when a {@link ServicioStock} is given.</li>
+ *   <li>{@code POST /api/admin/marcas/habilitar|logo|deshabilitar} — enables a brand with its
+ *       logo, changes its logo or disables it (S3, S4), see {@link AbmMarcasAdmin}; only when a
+ *       {@link HabilitacionMarcas} and an {@link AlmacenImagenes} are given.</li>
+ *   <li>{@code POST /api/admin/vehiculos/imagen?numeroSerie=} — web image of a vehicle (S7), see
+ *       {@link AbmVehiculosAdmin}; only when a {@link RepositorioImagenesUnidad} is given too.</li>
+ *   <li>{@code /api/admin/empleados[/detalle|alta|editar]} — list, alta, edición and
+ *       visualización of employees by legajo, see {@link AbmEmpleadosAdmin}; only when a
+ *       {@link ServicioEmpleados} is given.</li>
  *   <li>{@code GET /api/admin/condiciones} — read-only list of the unit conditions (S12), only
  *       when a {@link ServicioStock} is given: a JSON array with codigo, descripcion,
  *       reglaKilometraje and the number of active vehicles of each one; 500
@@ -107,6 +122,9 @@ final class ManejadorApiAdmin implements HttpHandler {
     private final LanzadorConsola lanzadorConsola;
     private final Predicate<InetAddress> esDireccionLocal;
     private final ServicioStock servicioStock;
+    private final AbmVehiculosAdmin abmVehiculos;
+    private final AbmEmpleadosAdmin abmEmpleados;
+    private final AbmMarcasAdmin abmMarcas;
 
     /** @param autenticacion login service, or null for no endpoints (all 404) */
     ManejadorApiAdmin(ServicioAutenticacion autenticacion) {
@@ -155,12 +173,55 @@ final class ManejadorApiAdmin implements HttpHandler {
     ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
                       RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
                       Predicate<InetAddress> esDireccionLocal, ServicioStock servicioStock) {
+        this(autenticacion, repositorioPanel, repositorioCatalogo, lanzadorConsola, esDireccionLocal, servicioStock,
+                null);
+    }
+
+    /**
+     * @param autenticacion       login service, or null for no endpoints (all 404)
+     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
+     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
+     * @param servicioStock       stock business layer, or null for no vehicle endpoint (404)
+     * @param servicioEmpleados   employees business layer, or null for no employee endpoint (404)
+     */
+    ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
+                      RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
+                      Predicate<InetAddress> esDireccionLocal, ServicioStock servicioStock,
+                      ServicioEmpleados servicioEmpleados) {
+        this(autenticacion, repositorioPanel, repositorioCatalogo, lanzadorConsola, esDireccionLocal, servicioStock,
+                servicioEmpleados, null, null, null);
+    }
+
+    /**
+     * @param autenticacion       login service, or null for no endpoints (all 404)
+     * @param repositorioPanel    dashboard counts, or null for no dashboard endpoint (404)
+     * @param repositorioCatalogo catalog lists, or null for no catalog endpoints (404)
+     * @param lanzadorConsola     console menu launcher, or null for no console endpoint (404)
+     * @param esDireccionLocal    accepts the remote addresses allowed to open the console
+     * @param servicioStock       stock business layer, or null for no vehicle endpoint (404)
+     * @param servicioEmpleados   employees business layer, or null for no employee endpoint (404)
+     * @param habilitacionMarcas  brand enabling, or null for no brand change endpoint (404)
+     * @param imagenesUnidad      vehicle web images, or null for no vehicle image endpoint (404)
+     * @param almacenImagenes     where uploaded images are written, or null for no upload endpoint (404)
+     */
+    ManejadorApiAdmin(ServicioAutenticacion autenticacion, RepositorioPanel repositorioPanel,
+                      RepositorioCatalogo repositorioCatalogo, LanzadorConsola lanzadorConsola,
+                      Predicate<InetAddress> esDireccionLocal, ServicioStock servicioStock,
+                      ServicioEmpleados servicioEmpleados, HabilitacionMarcas habilitacionMarcas,
+                      RepositorioImagenesUnidad imagenesUnidad, AlmacenImagenes almacenImagenes) {
+        this.abmMarcas = habilitacionMarcas == null || almacenImagenes == null ? null
+                : new AbmMarcasAdmin(habilitacionMarcas, almacenImagenes);
+        this.abmEmpleados = servicioEmpleados == null ? null : new AbmEmpleadosAdmin(servicioEmpleados);
         this.autenticacion = autenticacion;
         this.repositorioPanel = repositorioPanel;
         this.repositorioCatalogo = repositorioCatalogo;
         this.lanzadorConsola = lanzadorConsola;
         this.esDireccionLocal = esDireccionLocal;
         this.servicioStock = servicioStock;
+        this.abmVehiculos = servicioStock == null ? null : new AbmVehiculosAdmin(servicioStock,
+                almacenImagenes == null ? null : imagenesUnidad, almacenImagenes);
     }
 
     @Override
@@ -187,6 +248,12 @@ final class ManejadorApiAdmin implements HttpHandler {
                 consultarLista(intercambio, "models", () -> jsonModelos(repositorioCatalogo.listarModelos()));
             } else if (RUTA_CONSOLA.equals(ruta) && lanzadorConsola != null) {
                 abrirConsola(intercambio);
+            } else if (abmMarcas != null && abmMarcas.atender(ruta, intercambio)) {
+                return;
+            } else if (abmVehiculos != null && abmVehiculos.atender(ruta, intercambio)) {
+                return;
+            } else if (abmEmpleados != null && abmEmpleados.atender(ruta, intercambio)) {
+                return;
             } else if (RUTA_VEHICULOS.equals(ruta) && servicioStock != null) {
                 consultarVehiculos(intercambio);
             } else if (RUTA_CONDICIONES.equals(ruta) && servicioStock != null) {
@@ -519,7 +586,8 @@ final class ManejadorApiAdmin implements HttpHandler {
                 json.append(i == 0 ? "" : ",").append(Respuestas.textoJson(marca.tipos().get(i)));
             }
             json.append("],\"habilitada\":").append(marca.habilitada())
-                    .append(",\"baja\":").append(marca.baja()).append('}');
+                    .append(",\"baja\":").append(marca.baja())
+                    .append(",\"logoRuta\":").append(textoONulo(marca.logoRuta())).append('}');
         }
         return json.append(']').toString();
     }

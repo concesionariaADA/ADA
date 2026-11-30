@@ -1,6 +1,7 @@
 package com.ada.catalogo;
 
 import com.ada.persistencia.ConexionBaseDatos;
+import com.ada.persistencia.FuenteConexiones;
 
 import java.sql.Array;
 import java.sql.Connection;
@@ -14,6 +15,7 @@ import java.util.List;
 public final class RepositorioCatalogoJdbc implements RepositorioCatalogo {
 
     private static final String CONSULTA_MARCAS = "SELECT m.id, m.make_id_vpic, m.nombre, m.habilitada, m.baja,"
+            + " m.logo_ruta,"
             + " COALESCE(array_agg(t.nombre ORDER BY t.id) FILTER (WHERE t.id IS NOT NULL),"
             + " ARRAY[]::varchar[]) AS tipos"
             + " FROM marca m"
@@ -36,10 +38,22 @@ public final class RepositorioCatalogoJdbc implements RepositorioCatalogo {
             + " JOIN tipo_vehiculo t ON t.id = mo.tipo_vehiculo_id"
             + " ORDER BY m.nombre, mo.nombre, t.id, mo.id";
 
+    private final FuenteConexiones fuente;
+
+    /** Uses the database configured in {@code .env}. */
+    public RepositorioCatalogoJdbc() {
+        this(ConexionBaseDatos::obtenerConexion);
+    }
+
+    /** Uses the given connections (tests pass one inside a rolled-back transaction). */
+    public RepositorioCatalogoJdbc(FuenteConexiones fuente) {
+        this.fuente = fuente;
+    }
+
     @Override
     public List<Marca> listarMarcas() throws SQLException {
         List<Marca> marcas = new ArrayList<>();
-        try (Connection conexion = ConexionBaseDatos.obtenerConexion();
+        try (Connection conexion = fuente.abrir();
              PreparedStatement sentencia = conexion.prepareStatement(CONSULTA_MARCAS);
              ResultSet fila = sentencia.executeQuery()) {
             while (fila.next()) {
@@ -52,7 +66,8 @@ public final class RepositorioCatalogoJdbc implements RepositorioCatalogo {
                     tipos.free();
                 }
                 marcas.add(new Marca(fila.getInt("id"), makeIdVpic, fila.getString("nombre"),
-                        nombresTipos, fila.getBoolean("habilitada"), fila.getBoolean("baja")));
+                        nombresTipos, fila.getBoolean("habilitada"), fila.getBoolean("baja"),
+                        fila.getString("logo_ruta")));
             }
         }
         return marcas;
@@ -61,7 +76,7 @@ public final class RepositorioCatalogoJdbc implements RepositorioCatalogo {
     @Override
     public List<TipoVehiculo> listarTiposVehiculo() throws SQLException {
         List<TipoVehiculo> tipos = new ArrayList<>();
-        try (Connection conexion = ConexionBaseDatos.obtenerConexion();
+        try (Connection conexion = fuente.abrir();
              PreparedStatement sentencia = conexion.prepareStatement(CONSULTA_TIPOS);
              ResultSet fila = sentencia.executeQuery()) {
             while (fila.next()) {
@@ -75,7 +90,7 @@ public final class RepositorioCatalogoJdbc implements RepositorioCatalogo {
     @Override
     public List<Modelo> listarModelos() throws SQLException {
         List<Modelo> modelos = new ArrayList<>();
-        try (Connection conexion = ConexionBaseDatos.obtenerConexion();
+        try (Connection conexion = fuente.abrir();
              PreparedStatement sentencia = conexion.prepareStatement(CONSULTA_MODELOS);
              ResultSet fila = sentencia.executeQuery()) {
             while (fila.next()) {

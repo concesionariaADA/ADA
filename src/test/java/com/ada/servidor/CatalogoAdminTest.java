@@ -61,14 +61,16 @@ class CatalogoAdminTest {
     @Test
     void marcasConSesionDevuelveLasMarcasConSusTiposEnJson() throws Exception {
         iniciar(new CatalogoFalso(List.of(
-                new Marca(7, 474, "HONDA", List.of("AUTOMOVIL", "CAMIONETA", "MOTOCICLETA"), true, false),
+                new Marca(7, 474, "HONDA", List.of("AUTOMOVIL", "CAMIONETA", "MOTOCICLETA"), true, false,
+                        "/img/marcas/honda.png"),
                 new Marca(9, null, "D'ARTAGNAN \"MOTO\"", List.of(), false, true)), List.of(), List.of()));
         HttpResponse<String> respuesta = get("/api/admin/marcas", sesion());
         assertEquals(200, respuesta.statusCode());
         assertEquals("[{\"id\":7,\"makeIdVpic\":474,\"nombre\":\"HONDA\","
-                + "\"tipos\":[\"AUTOMOVIL\",\"CAMIONETA\",\"MOTOCICLETA\"],\"habilitada\":true,\"baja\":false},"
+                + "\"tipos\":[\"AUTOMOVIL\",\"CAMIONETA\",\"MOTOCICLETA\"],\"habilitada\":true,\"baja\":false,"
+                + "\"logoRuta\":\"/img/marcas/honda.png\"},"
                 + "{\"id\":9,\"makeIdVpic\":null,\"nombre\":\"D'ARTAGNAN \\\"MOTO\\\"\","
-                + "\"tipos\":[],\"habilitada\":false,\"baja\":true}]", respuesta.body());
+                + "\"tipos\":[],\"habilitada\":false,\"baja\":true,\"logoRuta\":null}]", respuesta.body());
         assertEquals(JSON, tipo(respuesta));
         assertEquals("no-store", respuesta.headers().firstValue("Cache-Control").orElse(""));
         assertEquals(1, consultas.get());

@@ -110,6 +110,24 @@ class ServidorWebTest {
     }
 
     @Test
+    void imagenesSubidasUsanSuContentTypeYNosniff() throws Exception {
+        Path frontend = raiz.resolve("frontend");
+        Files.createDirectories(frontend.resolve("img/marcas"));
+        String[][] tipos = {{"webp", "image/webp"}, {"gif", "image/gif"}, {"bmp", "image/bmp"},
+            {"avif", "image/avif"}, {"jpg", "image/jpeg"}};
+        for (String[] tipo : tipos) {
+            Files.write(frontend.resolve("img/marcas/a." + tipo[0]), new byte[] {1, 2, 3});
+        }
+        servidor.iniciar();
+        for (String[] tipo : tipos) {
+            HttpResponse<String> imagen = get("/img/marcas/a." + tipo[0]);
+            assertEquals(200, imagen.statusCode(), tipo[0]);
+            assertEquals(tipo[1], imagen.headers().firstValue("Content-Type").orElse(""), tipo[0]);
+            assertEquals("nosniff", imagen.headers().firstValue("X-Content-Type-Options").orElse(""), tipo[0]);
+        }
+    }
+
+    @Test
     void headDevuelve200SinCuerpo() throws Exception {
         servidor.iniciar();
         HttpResponse<String> respuesta = enviar("HEAD", "/");

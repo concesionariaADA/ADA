@@ -30,8 +30,11 @@
     <div class="card">
       <div class="card-body p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <p class="mb-0 text-muted">Unidades activas en stock (solo lectura).</p>
-          <p id="vehiculos-total" class="mb-0 text-muted" aria-live="polite">Cargando…</p>
+          <p class="mb-0 text-muted">Unidades activas en stock.</p>
+          <div class="d-flex align-items-center gap-3">
+            <p id="vehiculos-total" class="mb-0 text-muted" aria-live="polite">Cargando…</p>
+            <button type="button" id="vehiculo-agregar" class="btn btn-success fw-semibold">+ AGREGAR</button>
+          </div>
         </div>
 
         <div class="table-responsive">
@@ -50,6 +53,7 @@
                 <th scope="col">Transmisión</th>
                 <th scope="col">Estilo</th>
                 <th scope="col" class="text-end">Cilindrada</th>
+                <th scope="col" class="text-center">Acción</th>
               </tr>
             </thead>
             <tbody id="vehiculos-filas"></tbody>

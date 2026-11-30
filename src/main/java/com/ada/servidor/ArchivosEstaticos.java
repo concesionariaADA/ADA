@@ -20,15 +20,20 @@ final class ArchivosEstaticos {
 
     static final String METODOS_PERMITIDOS = "GET, HEAD";
 
-    private static final Map<String, String> TIPOS = Map.of(
-            "html", "text/html; charset=utf-8",
-            "css", "text/css; charset=utf-8",
-            "js", "text/javascript; charset=utf-8",
-            "svg", "image/svg+xml; charset=utf-8",
-            "png", "image/png",
-            "jpg", "image/jpeg",
-            "jpeg", "image/jpeg",
-            "ico", "image/x-icon");
+    private static final Map<String, String> TIPOS = Map.ofEntries(
+            Map.entry("html", "text/html; charset=utf-8"),
+            Map.entry("css", "text/css; charset=utf-8"),
+            Map.entry("js", "text/javascript; charset=utf-8"),
+            Map.entry("svg", "image/svg+xml; charset=utf-8"),
+            Map.entry("png", "image/png"),
+            Map.entry("jpg", "image/jpeg"),
+            Map.entry("jpeg", "image/jpeg"),
+            Map.entry("ico", "image/x-icon"),
+            // Formats of the uploaded brand logos and vehicle images (AlmacenImagenes, S5).
+            Map.entry("webp", "image/webp"),
+            Map.entry("gif", "image/gif"),
+            Map.entry("bmp", "image/bmp"),
+            Map.entry("avif", "image/avif"));
     private static final String TIPO_POR_DEFECTO = "application/octet-stream";
 
     private ArchivosEstaticos() {

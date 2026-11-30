@@ -1,8 +1,12 @@
 package com.ada.servidor;
 
 import com.ada.autenticacion.ServicioAutenticacion;
+import com.ada.catalogo.CatalogoPublico;
+import com.ada.catalogo.HabilitacionMarcas;
 import com.ada.catalogo.RepositorioCatalogo;
 import com.ada.panel.RepositorioPanel;
+import com.ada.empleados.ServicioEmpleados;
+import com.ada.persistencia.RepositorioImagenesUnidad;
 import com.ada.servicio.ServicioStock;
 import com.sun.net.httpserver.Filter;
 import com.sun.net.httpserver.HttpContext;
@@ -26,8 +30,9 @@ import java.util.function.Predicate;
  * <p>The same server delivers the pages of {@code frontend/} and the API, so no CORS
  * setup is needed. Routes are split into two areas:
  * <ul>
- *   <li>Public area: {@code /}, {@code /css/**}, {@code /js/**}, {@code /img/**} and
- *       {@code /api/salud}.</li>
+ *   <li>Public area: {@code /}, {@code /marca}, {@code /css/**}, {@code /js/**},
+ *       {@code /img/**}, {@code /api/salud} and the read-only {@code /api/publico/**}
+ *       (see {@link #configurarCatalogoPublico(CatalogoPublico)}).</li>
  *   <li>Admin area: {@code /admin} and {@code /api/admin}, registered only in
  *       {@link #registrarContextosAdmin(HttpServer)}.</li>
  * </ul>
@@ -64,6 +69,10 @@ public final class ServidorWeb {
     private final RepositorioCatalogo repositorioCatalogo;
     private final ServicioStock servicioStock;
     private final List<Filter> filtrosAdmin = new ArrayList<>();
+    private ServicioEmpleados servicioEmpleados;
+    private HabilitacionMarcas habilitacionMarcas;
+    private RepositorioImagenesUnidad imagenesUnidad;
+    private CatalogoPublico catalogoPublico;
     private LanzadorConsola lanzadorConsola;
     private Predicate<InetAddress> esDireccionLocal = InetAddress::isLoopbackAddress;
     private HttpServer servidor;
@@ -185,6 +194,55 @@ public final class ServidorWeb {
         this.esDireccionLocal = Objects.requireNonNull(esLocal);
     }
 
+    /**
+     * Enables the employee endpoints ({@code /api/admin/empleados/**}): list, alta, edición and
+     * visualización by legajo, protected by the admin filters. Must be called before
+     * {@link #iniciar()}; without it those paths answer 404.
+     */
+    public synchronized void configurarEmpleados(ServicioEmpleados servicio) {
+        if (servidor != null) {
+            throw new IllegalStateException("The employees must be configured before starting the server.");
+        }
+        this.servicioEmpleados = Objects.requireNonNull(servicio);
+    }
+
+    /**
+     * Enables {@code POST /api/admin/marcas/habilitar|logo|deshabilitar} (S3, S4): the brands the
+     * front office shows, each with its logo saved under {@code <frontend>/img/marcas/}. Must be
+     * called before {@link #iniciar()}; without it those paths answer 404.
+     */
+    public synchronized void configurarMarcas(HabilitacionMarcas habilitacion) {
+        if (servidor != null) {
+            throw new IllegalStateException("The brands must be configured before starting the server.");
+        }
+        this.habilitacionMarcas = Objects.requireNonNull(habilitacion);
+    }
+
+    /**
+     * Enables {@code POST /api/admin/vehiculos/imagen} (S7), the web image of a vehicle saved
+     * under {@code <frontend>/img/vehiculos/}, and its path in the vehicle detalle. Needs the
+     * {@link ServicioStock}. Must be called before {@link #iniciar()}; without it the path
+     * answers 404 and the detalle has {@code "imagen":null}.
+     */
+    public synchronized void configurarImagenesVehiculos(RepositorioImagenesUnidad imagenes) {
+        if (servidor != null) {
+            throw new IllegalStateException("The vehicle images must be configured before starting the server.");
+        }
+        this.imagenesUnidad = Objects.requireNonNull(imagenes);
+    }
+
+    /**
+     * Enables the read-only front office API ({@code GET /api/publico/marcas} and
+     * {@code /api/publico/vehiculos?marca=}, S2, S6). It is public: no session and no admin
+     * filter. Must be called before {@link #iniciar()}; without it those paths answer 404.
+     */
+    public synchronized void configurarCatalogoPublico(CatalogoPublico catalogo) {
+        if (servidor != null) {
+            throw new IllegalStateException("The public catalog must be configured before starting the server.");
+        }
+        this.catalogoPublico = Objects.requireNonNull(catalogo);
+    }
+
     /** Binds the port and starts serving requests. */
     public synchronized void iniciar() throws IOException {
         if (servidor != null) {
@@ -222,6 +280,7 @@ public final class ServidorWeb {
 
     private void registrarContextosPublicos(HttpServer destino) {
         destino.createContext("/api/salud", new ManejadorSalud());
+        destino.createContext(ManejadorApiPublico.RUTA, new ManejadorApiPublico(catalogoPublico));
         destino.createContext("/", new ManejadorPublico(directorioFrontend));
     }
 
@@ -233,7 +292,8 @@ public final class ServidorWeb {
         List<HttpContext> contextos = List.of(
                 destino.createContext(RUTA_ADMIN, new ManejadorAdmin(directorioFrontend)),
                 destino.createContext(RUTA_API_ADMIN, new ManejadorApiAdmin(autenticacion, repositorioPanel,
-                        repositorioCatalogo, lanzadorConsola, esDireccionLocal, servicioStock)));
+                        repositorioCatalogo, lanzadorConsola, esDireccionLocal, servicioStock, servicioEmpleados,
+                        habilitacionMarcas, imagenesUnidad, new AlmacenImagenes(directorioFrontend))));
         for (HttpContext contexto : contextos) {
             contexto.getFilters().addAll(filtrosAdmin);
         }

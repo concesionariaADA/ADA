@@ -6,15 +6,23 @@ import com.sun.net.httpserver.HttpHandler;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Public area: {@code /} is the frontoffice home and {@code /css/**}, {@code /js/**}
+ * Public area: {@code /} is the frontoffice home, {@code /marca} the brand page (S6, its
+ * {@code ?id=} is read by the page script), {@code /catalogo} the full catalog (L6) and
+ * {@code /css/**}, {@code /js/**}
  * and {@code /img/**} map to the same folders under {@code frontend/}. Each prefix is
  * confined to its own folder, so the public area can never reach the admin pages.
  */
 final class ManejadorPublico implements HttpHandler {
 
     private static final List<String> CARPETAS = List.of("css", "js", "img");
+    /** Front office pages: exact path to file under {@code templates/frontoffice}. */
+    private static final Map<String, String> PAGINAS = Map.of(
+            "/", "index.html",
+            "/marca", "marca.html",
+            "/catalogo", "catalogo.html");
 
     private final Path directorioFrontend;
 
@@ -30,9 +38,10 @@ final class ManejadorPublico implements HttpHandler {
                 return;
             }
             String ruta = intercambio.getRequestURI().getPath();
-            if ("/".equals(ruta)) {
+            String pagina = PAGINAS.get(ruta);
+            if (pagina != null) {
                 ArchivosEstaticos.servir(intercambio,
-                        directorioFrontend.resolve("templates").resolve("frontoffice"), "index.html");
+                        directorioFrontend.resolve("templates").resolve("frontoffice"), pagina);
                 return;
             }
             for (String carpeta : CARPETAS) {
