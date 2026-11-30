@@ -31,6 +31,9 @@
     </dependencies>
 
     <build>
+        <!-- Simplified layout: production code in src/<package>, tests in test/<package>. -->
+        <sourceDirectory>src</sourceDirectory>
+        <testSourceDirectory>test</testSourceDirectory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

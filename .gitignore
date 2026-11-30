@@ -20,3 +20,10 @@ out/
 
 # Local environment secrets (use .env.example as the shared template)
 .env
+
+# Uploaded images (brand logos and vehicle web photos): local files, like each local database.
+# The folders stay in the repository (.gitkeep); their contents are not committed.
+frontend/img/marcas/*
+!frontend/img/marcas/.gitkeep
+frontend/img/vehiculos/*
+!frontend/img/vehiculos/.gitkeep

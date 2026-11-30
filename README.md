@@ -53,7 +53,7 @@ La base de datos es PostgreSQL 17 y corre en Docker; no hace falta tener Postgre
 
 1. Copiar la configuración local: `cp .env.example .env`. El `.env` no se commitea; si el puerto `5433` está ocupado, cambiar `POSTGRES_PORT` solo en tu `.env`.
 2. Levantar la base y pgAdmin: `docker compose up -d`.
-3. Compilar: `mvn compile`. La aplicación se conecta con `com.ada.persistencia.ConexionBaseDatos`, que lee los datos de conexión del `.env`.
+3. Compilar: `mvn compile`. La aplicación se conecta con `persistencia.ConexionBaseDatos`, que lee los datos de conexión del `.env`.
 
 Acceso a la base:
 
@@ -73,9 +73,9 @@ El backend es Java puro: el servidor HTTP del JDK entrega las páginas de `front
 2. Compilar y copiar las dependencias: `mvn -q compile dependency:copy-dependencies -DincludeScope=runtime`.
 3. Arrancar el servidor (Windows; en Linux o macOS cambiar `;` por `:`):
    ```
-   java -cp "target/classes;target/dependency/*" com.ada.Main
+   java -cp "target/classes;target/dependency/*" main.Main
    ```
-   También se puede ejecutar `com.ada.Main` desde el IDE.
+   También se puede ejecutar `main.Main` desde el IDE.
 4. Abrir http://localhost:8080/ (sitio público) y http://localhost:8080/admin (Backoffice). El servidor solo acepta conexiones desde la propia PC.
 
 ### Primer administrador
@@ -83,7 +83,7 @@ El backend es Java puro: el servidor HTTP del JDK entrega las páginas de `front
 Solo un empleado con función Administrativa entra al `/admin` (RN19). Para crear el primero, desde una terminal (no desde el IDE, porque pide la contraseña sin mostrarla):
 
 ```
-java -cp "target/classes;target/dependency/*" com.ada.empleados.CrearAdministrador <legajo> <nombre> <apellido> <usuario>
+java -cp "target/classes;target/dependency/*" empleados.CrearAdministrador <legajo> <nombre> <apellido> <usuario>
 ```
 
 Pide la contraseña dos veces (mínimo 8 caracteres) y la guarda cifrada. La sesión del `/admin` vence tras 30 minutos sin actividad.
@@ -95,11 +95,29 @@ El menú de consola del Trabajo Final Integrador gestiona solo el stock de vehí
 - **Directo desde una terminal** (Windows), con la base levantada y después de compilar (paso 2):
   ```
   chcp 65001
-  java -cp "target/classes;target/dependency/*" com.ada.consola.AppConsola
+  java -cp "target/classes;target/dependency/*" consola.AppConsola
   ```
-  `chcp 65001` pone la terminal en UTF-8 para que se vean bien los acentos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" com.ada.consola.AppConsola`.
+  `chcp 65001` pone la terminal en UTF-8 para que se vean bien los acentos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" consola.AppConsola`.
 - **Desde el `/admin`**: en el menú lateral, sección VEHÍCULOS, entrar a **Menú consola** y apretar **Abrir menú de consola**. Abre una ventana de terminal con el menú en la PC donde corre el servidor. Solo funciona desde esa misma PC y en Windows.
+
+### Estructura del código
+
+El código Java está en `src/`, una carpeta por paquete (el nombre del paquete es el de la carpeta):
+
+```
+src/
+  main/          Main (arranca el servidor web)
+  modelo/        Vehiculo (abstracta) y su herencia: Automovil, Camioneta, Motocicleta; interfaces y enums
+  exception/     excepciones propias (ExcepcionNegocio y sus subclases, PersistenciaException, ...)
+  servicio/      reglas de negocio (ServicioStock, ServicioEmpleados)
+  persistencia/  RepositorioGenerico<T, ID> y los repositorios JDBC, conexión a la base
+  consola/       menú de consola del TFI (AppConsola, MenuConsola)
+  empleados/     empleados, credenciales y alta del primer administrador
+  catalogo/      marcas, modelos y catálogo público
+  web/           servidor HTTP, /admin, API, sesiones y panel
+test/            pruebas JUnit, en la misma carpeta/paquete que la clase que prueban
+```
 
 ### Pruebas
 
-`mvn test` corre las pruebas de Java. Una de ellas consulta la base de Docker y se omite si la base no está levantada.
+`mvn test` corre las pruebas de Java (las de `test/`). Una de ellas consulta la base de Docker y se omite si la base no está levantada.
