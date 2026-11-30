@@ -23,6 +23,7 @@
         { texto: "Motocicletas", url: "/admin/motocicletas" },
         { texto: "Tipos de vehículo", url: "/admin/tipos-vehiculo" },
         { texto: "Tipos de condición", url: "/admin/condiciones" },
+        { texto: "Tipos de estado", url: "/admin/estados" },
         { texto: "Menú consola", url: "/admin/consola" }
       ]
     },

@@ -254,7 +254,7 @@ class MenuConsolaTest {
     @Test
     void altaDeAutomovilNuevoNoPideKilometraje() {
         String salida = ejecutar("2", "1", "toy", "1", "2", "8ajba3cd1n1234567", "dos mil", "2024", "Blanco",
-                "1", "abc", "25000000.50", "1", "1", "0");
+                "1", "1", "abc", "25000000.50", "1", "1", "0");
 
         assertTrue(salida.contains("1. Automóvil"), salida);
         assertTrue(salida.contains("1. Toyota"), salida);
@@ -288,7 +288,7 @@ class MenuConsolaTest {
     void altaDeCamionetaUsadaFiltraModelosYPideKilometraje() {
         // Ford has 25 models, so the menu asks for a filter text first.
         String salida = ejecutar("2", "2", "o", "2", "zzz", "Ranger 2", "3", "8AJBA3CD1N7654321", "2020",
-                "Gris", "2", "-", "15000", "18000000", "2", "2", "2", "0");
+                "Gris", "2", "-", "15000", "1", "18000000", "2", "2", "2", "0");
 
         assertTrue(salida.contains("1. Toyota"), salida);
         assertTrue(salida.contains("2. Ford"), salida);
@@ -313,7 +313,7 @@ class MenuConsolaTest {
     @Test
     void altaDeMotocicletaConModeloNuevo() {
         String salida = ejecutar("2", "3", "xyz", "hon", "1", "0", "CG 150", "cuadro-77", "2025", "Rojo",
-                "1", "3500000", "2", "3", "ciento", "150", "0");
+                "1", "1", "3500000", "2", "3", "ciento", "150", "0");
 
         assertTrue(salida.contains("⚠ No se encontraron marcas"), salida);
         assertTrue(salida.contains("Número de cuadro*: "), salida);
@@ -332,11 +332,43 @@ class MenuConsolaTest {
     }
 
     @Test
+    void altaPideElEstadoTrasElKilometrajeYAntesDelPrecioYGuardaElElegido() {
+        // Used pickup: the state comes after the mileage; an invalid option is asked again (S9, S13).
+        String salida = ejecutar("2", "2", "toy", "1", "1", "8AJBA3CD1N7654321", "2020", "Gris", "2", "15000",
+                "", "abc", "5", "0", "2", "18000000", "2", "2", "2", "0");
+
+        int kilometraje = salida.indexOf("Kilometraje*: ");
+        int estado = salida.indexOf("Estado*:");
+        assertTrue(kilometraje >= 0 && estado > kilometraje, salida);
+        assertTrue(estado < salida.indexOf("Precio*: "), salida);
+        for (String opcion : List.of("1. Disponible", "2. Reservada", "3. Vendida", "4. Fuera de exhibición")) {
+            assertTrue(salida.indexOf(opcion, estado) > estado, opcion + "\n" + salida);
+        }
+        assertEquals(4, contar(salida, "⚠ Ingrese un número entre 1 y 4."), salida);
+        assertEquals(1, contar(salida, "Estado*:"), salida);
+        assertEquals(1, contar(salida, "Precio*: "), salida);
+
+        Camioneta camioneta = assertInstanceOf(Camioneta.class, repositorio.activos.get(1L));
+        assertEquals(EstadoUnidad.RESERVADA, camioneta.getEstado());
+        assertEquals(15000, camioneta.getKilometraje());
+        assertEquals(new BigDecimal("18000000"), camioneta.getPrecio());
+        assertTrue(salida.contains("✔ Vehículo registrado: " + camioneta), salida);
+
+        // New car: no mileage asked, the state comes right after the condition.
+        String auto = ejecutar("2", "1", "toy", "1", "1", "8AJBA3CD1N1234567", "2024", "Blanco", "1", "4",
+                "100", "1", "1", "0");
+        assertFalse(auto.contains("Kilometraje"), auto);
+        assertTrue(auto.indexOf("Condición*:") < auto.indexOf("Estado*:"), auto);
+        assertTrue(auto.indexOf("Estado*:") < auto.indexOf("Precio*: "), auto);
+        assertEquals(EstadoUnidad.FUERA_DE_EXHIBICION, repositorio.activos.get(2L).getEstado());
+    }
+
+    @Test
     void altaRechazadaPorElServicioMuestraElMensajeYNoGuarda() {
         // The serial is free when typed but taken when registering (final safety net of the service).
         repositorio.duplicarDesdeConsulta = 2;
         String salida = ejecutar("2", "1", "toy", "1", "1", "8ajba3cd1n1234567", "2024", "Blanco",
-                "1", "100", "1", "1", "0");
+                "1", "1", "100", "1", "1", "0");
 
         assertTrue(salida.contains("⚠ Ya existe un vehículo con número de serie 8AJBA3CD1N1234567."), salida);
         assertTrue(salida.indexOf("⚠ Ya existe") > salida.indexOf("Carrocería*:"), salida);
@@ -350,7 +382,7 @@ class MenuConsolaTest {
     void altaConVinIncorrectoLoVuelveAPedirYConservaLoCargado() {
         String vinInvalido = "⚠ El número de chasis (VIN) debe tener 17 caracteres, letras y números, sin I, O ni Q.";
         String salida = ejecutar("2", "1", "toy", "1", "2", "ABC123", "8AJBA3CD1N123456O", "",
-                "8ajba3cd1n1234567", "2024", "Blanco", "1", "25000000.50", "1", "1", "0");
+                "8ajba3cd1n1234567", "2024", "Blanco", "1", "1", "25000000.50", "1", "1", "0");
 
         assertEquals(2, contar(salida, vinInvalido), salida);
         assertEquals(1, contar(salida, "⚠ El número de serie es obligatorio."), salida);
@@ -381,8 +413,8 @@ class MenuConsolaTest {
         autoGuardado("8AJBA3CD1N1234567");
         motoGuardada("CUADRO-1");
         String salida = ejecutar("2", "1", "toy", "1", "1", "8ajba3cd1n1234567", "8AJBA3CD1N7654321",
-                "2024", "Blanco", "1", "100", "1", "1",
-                "2", "3", "hon", "1", "0", "CG 150", " cuadro-1 ", "CUADRO-2", "2025", "Rojo", "1",
+                "2024", "Blanco", "1", "1", "100", "1", "1",
+                "2", "3", "hon", "1", "0", "CG 150", " cuadro-1 ", "CUADRO-2", "2025", "Rojo", "1", "1",
                 "3500000", "2", "3", "150", "0");
 
         assertEquals(1, contar(salida, "⚠ Ya existe un vehículo con número de serie 8AJBA3CD1N1234567."), salida);
@@ -398,7 +430,7 @@ class MenuConsolaTest {
     void altaRechazaAnioNoNumericoConSignoNotacionODesbordeYLoVuelveAPedir() {
         String salida = ejecutar("2", "1", "toy", "1", "1", "8AJBA3CD1N1234567",
                 "dos mil", "+2024", "20 24", "1e5", "2024.5", "", "-2024", "99999999999", "1800", "2024",
-                "Blanco", "1", "100", "1", "1", "0");
+                "Blanco", "1", "1", "100", "1", "1", "0");
 
         assertEquals(5, contar(salida, "⚠ Ingrese un número entero. Use solo dígitos, sin letras, signos ni espacios."),
                 salida);
@@ -415,7 +447,7 @@ class MenuConsolaTest {
     @Test
     void altaUsadaRechazaKilometrajeInvalidoNegativoOCeroYLoVuelveAPedir() {
         String salida = ejecutar("2", "2", "toy", "1", "1", "8AJBA3CD1N7654321", "2020", "Gris", "2",
-                "abc", "-5", "+5", "1e5", "0", "99999999999", "", "15000",
+                "abc", "-5", "+5", "1e5", "0", "99999999999", "", "15000", "1",
                 "18000000", "2", "2", "2", "0");
 
         assertEquals(3, contar(salida, "⚠ Ingrese un número entero. Use solo dígitos, sin letras, signos ni espacios."),
@@ -435,7 +467,7 @@ class MenuConsolaTest {
 
     @Test
     void altaRechazaPrecioInvalidoNegativoOCeroYLoVuelveAPedir() {
-        String salida = ejecutar("2", "1", "toy", "1", "1", "8AJBA3CD1N1234567", "2024", "Blanco", "1",
+        String salida = ejecutar("2", "1", "toy", "1", "1", "8AJBA3CD1N1234567", "2024", "Blanco", "1", "1",
                 "abc", "-100", "+100", "1e5", "1 000", "0", "0,00", "100.123", "99999999999", "", "1500,5",
                 "1", "1", "0");
 
@@ -453,7 +485,7 @@ class MenuConsolaTest {
 
     @Test
     void altaDeMotocicletaRechazaCilindradaInvalidaYLaVuelveAPedir() {
-        String salida = ejecutar("2", "3", "hon", "1", "0", "CG 150", "cuadro-77", "2025", "Rojo", "1",
+        String salida = ejecutar("2", "3", "hon", "1", "0", "CG 150", "cuadro-77", "2025", "Rojo", "1", "1",
                 "3500000", "2", "3", "-150", "1e5", "0", "99999999999", "150cc", "150", "0");
 
         assertEquals(2, contar(salida, "⚠ Ingrese un número entero. Use solo dígitos, sin letras, signos ni espacios."),
@@ -469,23 +501,24 @@ class MenuConsolaTest {
 
     @Test
     void altaMarcaLosDatosObligatoriosConAsterisco() {
-        String auto = ejecutar("2", "1", "toy", "1", "1", "8AJBA3CD1N1234567", "2024", "Blanco", "1", "100",
-                "1", "1", "0");
+        String auto = ejecutar("2", "1", "toy", "1", "1", "8AJBA3CD1N1234567", "2024", "Blanco", "1", "1",
+                "100", "1", "1", "0");
         assertEquals(1, contar(auto, "(*) Dato obligatorio"), auto);
         assertTrue(auto.indexOf("(*) Dato obligatorio") < auto.indexOf("Tipo de vehículo*:"), auto);
         for (String pregunta : List.of("Tipo de vehículo*:", "Marca (escriba parte del nombre)*: ", "Modelo*:",
-                "Número de chasis (VIN, 17 caracteres)*: ", "Año*: ", "Color*: ", "Condición*:", "Precio*: ",
+                "Número de chasis (VIN, 17 caracteres)*: ", "Año*: ", "Color*: ", "Condición*:", "Estado*:",
+                "Precio*: ",
                 "Transmisión*:", "Carrocería*:")) {
             assertTrue(auto.contains(pregunta), pregunta + "\n" + auto);
         }
 
         String camioneta = ejecutar("2", "2", "toy", "1", "1", "8AJBA3CD1N7654321", "2020", "Gris", "2", "15000",
-                "100", "1", "1", "1", "0");
+                "1", "100", "1", "1", "1", "0");
         for (String pregunta : List.of("Kilometraje*: ", "Cabina*:", "Tracción*:")) {
             assertTrue(camioneta.contains(pregunta), pregunta + "\n" + camioneta);
         }
 
-        String moto = ejecutar("2", "3", "hon", "1", "0", "CG 150", "cuadro-77", "2025", "Rojo", "1",
+        String moto = ejecutar("2", "3", "hon", "1", "0", "CG 150", "cuadro-77", "2025", "Rojo", "1", "1",
                 "3500000", "2", "3", "150", "0");
         for (String pregunta : List.of("Número de cuadro*: ", "Nombre del modelo nuevo*: ", "Estilo*:",
                 "Cilindrada (cc)*: ")) {

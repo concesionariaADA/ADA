@@ -196,8 +196,8 @@ public class MenuConsola {
     }
 
     /**
-     * 2. Asks for every datum of a new vehicle and registers it as available. Each datum is
-     * checked as soon as it is typed and re-asked until it is valid.
+     * 2. Asks for every datum of a new vehicle, including its state (S13), and registers it.
+     * Each datum is checked as soon as it is typed and re-asked until it is valid.
      */
     private void altaVehiculo() throws ExcepcionNegocio {
         salida.println("(" + OBLIGATORIO + ") Dato obligatorio");
@@ -228,11 +228,11 @@ public class MenuConsola {
                 ? Integer.valueOf(0)
                 : leerDato(pregunta(obligatorio("Kilometraje")), null, MenuConsola::aEnteroNoNegativo,
                         km -> Vehiculo.validarKilometraje(condicion, km)));
+        vehiculo.setEstado(elegir(obligatorio("Estado"), EstadoUnidad.class, null));
         vehiculo.setPrecio(leerDato(pregunta(obligatorio("Precio")), null, MenuConsola::aImporte,
                 Vehiculo::validarPrecio));
         vehiculo.setTransmision(elegir(obligatorio("Transmisión"), Transmision.class, null));
         cargarDatosPropios(vehiculo);
-        vehiculo.setEstado(EstadoUnidad.DISPONIBLE);
 
         Vehiculo registrado = servicio.registrar(vehiculo);
         salida.println("✔ Vehículo registrado: " + registrado);

@@ -2,6 +2,7 @@ package com.ada.servicio;
 
 import com.ada.dominio.Condicion;
 import com.ada.dominio.DatoInvalidoException;
+import com.ada.dominio.EstadoUnidad;
 import com.ada.dominio.ExcepcionNegocio;
 import com.ada.dominio.TipoVehiculo;
 import com.ada.dominio.Vehiculo;
@@ -176,6 +177,21 @@ public class ServicioStock {
         }
         for (Vehiculo vehiculo : repositorio.listarTodos()) {
             conteo.merge(vehiculo.getCondicion(), 1L, Long::sum);
+        }
+        return conteo;
+    }
+
+    /**
+     * Number of active vehicles per state, with every state present (0 when none), in state
+     * order; feeds the "Tipos de estado" page of the {@code /admin} (S13).
+     */
+    public Map<EstadoUnidad, Long> contarPorEstado() {
+        Map<EstadoUnidad, Long> conteo = new EnumMap<>(EstadoUnidad.class);
+        for (EstadoUnidad estado : EstadoUnidad.values()) {
+            conteo.put(estado, 0L);
+        }
+        for (Vehiculo vehiculo : repositorio.listarTodos()) {
+            conteo.merge(vehiculo.getEstado(), 1L, Long::sum);
         }
         return conteo;
     }

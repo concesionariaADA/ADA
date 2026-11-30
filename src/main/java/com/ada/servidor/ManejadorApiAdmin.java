@@ -9,6 +9,7 @@ import com.ada.dominio.Automovil;
 import com.ada.dominio.Camioneta;
 import com.ada.dominio.Condicion;
 import com.ada.dominio.Descriptible;
+import com.ada.dominio.EstadoUnidad;
 import com.ada.dominio.Motocicleta;
 import com.ada.dominio.Vehiculo;
 import com.ada.panel.RepositorioPanel;
@@ -64,6 +65,9 @@ import java.util.function.Predicate;
  *       when a {@link ServicioStock} is given: a JSON array with codigo, descripcion,
  *       reglaKilometraje and the number of active vehicles of each one; 500
  *       {@code {"ok":false}} on a database error.</li>
+ *   <li>{@code GET /api/admin/estados} — read-only list of the unit states (S13), only when a
+ *       {@link ServicioStock} is given: a JSON array with codigo, descripcion and the number of
+ *       active vehicles of each one; 500 {@code {"ok":false}} on a database error.</li>
  * </ul>
  * Any other path answers 404 JSON. Without a {@link ServicioAutenticacion} every path
  * answers 404. Passwords are never logged.
@@ -80,6 +84,7 @@ final class ManejadorApiAdmin implements HttpHandler {
     static final String RUTA_CONSOLA = "/api/admin/consola";
     static final String RUTA_VEHICULOS = "/api/admin/vehiculos";
     static final String RUTA_CONDICIONES = "/api/admin/condiciones";
+    static final String RUTA_ESTADOS = "/api/admin/estados";
 
     static final String ERROR_CONSOLA_REMOTA = "El menú de consola solo se abre desde la PC del servidor.";
     static final String ERROR_CONSOLA_SISTEMA = "El menú de consola solo se abre en Windows.";
@@ -186,6 +191,8 @@ final class ManejadorApiAdmin implements HttpHandler {
                 consultarVehiculos(intercambio);
             } else if (RUTA_CONDICIONES.equals(ruta) && servicioStock != null) {
                 consultarCondiciones(intercambio);
+            } else if (RUTA_ESTADOS.equals(ruta) && servicioStock != null) {
+                consultarEstados(intercambio);
             } else {
                 noEncontrado(intercambio);
             }
@@ -381,6 +388,39 @@ final class ManejadorApiAdmin implements HttpHandler {
             json.append("{\"codigo\":").append(Respuestas.textoJson(condicion.name()))
                     .append(",\"descripcion\":").append(Respuestas.textoJson(condicion.getDescripcion()))
                     .append(",\"reglaKilometraje\":").append(Respuestas.textoJson(reglaKilometraje(condicion)))
+                    .append(",\"vehiculos\":").append(entrada.getValue()).append('}');
+        }
+        return json.append(']').toString();
+    }
+
+    /**
+     * Lists the unit states with how many active vehicles have each one, through the same
+     * business layer as the console menu (S13). The session was already checked by the admin
+     * filter.
+     */
+    private void consultarEstados(HttpExchange intercambio) throws IOException {
+        if (!soloMetodo(intercambio, "GET")) {
+            return;
+        }
+        String json;
+        try {
+            json = jsonEstados(servicioStock.contarPorEstado());
+        } catch (PersistenciaException | IllegalStateException e) {
+            System.err.println("Admin states: " + e.getMessage());
+            Respuestas.enviarJson(intercambio, 500, RECHAZO);
+            return;
+        }
+        Respuestas.enviarJson(intercambio, 200, json);
+    }
+
+    /** Renders the states, in enum order, with their vehicle count. */
+    static String jsonEstados(Map<EstadoUnidad, Long> conteo) {
+        StringBuilder json = new StringBuilder("[");
+        for (Map.Entry<EstadoUnidad, Long> entrada : conteo.entrySet()) {
+            EstadoUnidad estado = entrada.getKey();
+            separar(json);
+            json.append("{\"codigo\":").append(Respuestas.textoJson(estado.name()))
+                    .append(",\"descripcion\":").append(Respuestas.textoJson(estado.getDescripcion()))
                     .append(",\"vehiculos\":").append(entrada.getValue()).append('}');
         }
         return json.append(']').toString();

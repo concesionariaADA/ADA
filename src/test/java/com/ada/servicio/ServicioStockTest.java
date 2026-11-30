@@ -315,6 +315,33 @@ class ServicioStockTest {
     }
 
     @Test
+    void contarPorEstadoIncluyeTodosLosEstadosEnOrdenYSoloLosActivos() throws Exception {
+        List<EstadoUnidad> orden = List.of(EstadoUnidad.DISPONIBLE, EstadoUnidad.RESERVADA, EstadoUnidad.VENDIDA,
+                EstadoUnidad.FUERA_DE_EXHIBICION);
+        Map<EstadoUnidad, Long> vacio = servicio.contarPorEstado();
+        assertEquals(orden, List.copyOf(vacio.keySet()));
+        assertEquals(List.of(0L, 0L, 0L, 0L), List.copyOf(vacio.values()));
+
+        servicio.registrar(auto("8AJBA3CD1N1234567"));
+        Vehiculo borrado = auto("8AJBA3CD1N7654321");
+        borrado.setEstado(EstadoUnidad.VENDIDA);
+        servicio.registrar(borrado);
+        Motocicleta reservada = moto("CUADRO-1");
+        reservada.setEstado(EstadoUnidad.RESERVADA);
+        servicio.registrar(reservada);
+        Motocicleta fuera = moto("CUADRO-2");
+        fuera.setEstado(EstadoUnidad.FUERA_DE_EXHIBICION);
+        servicio.registrar(fuera);
+        Motocicleta otraFuera = moto("CUADRO-3");
+        otraFuera.setEstado(EstadoUnidad.FUERA_DE_EXHIBICION);
+        servicio.registrar(otraFuera);
+        servicio.darDeBaja(borrado.getId());
+        Map<EstadoUnidad, Long> conteo = servicio.contarPorEstado();
+        assertEquals(orden, List.copyOf(conteo.keySet()));
+        assertEquals(List.of(1L, 1L, 0L, 2L), List.copyOf(conteo.values()));
+    }
+
+    @Test
     void listarPorTipoDevuelveSoloLosActivosDelTipoEnOrden() throws Exception {
         Vehiculo primero = servicio.registrar(auto("8AJBA3CD1N1234567"));
         Vehiculo moto = servicio.registrar(moto("CUADRO-1"));

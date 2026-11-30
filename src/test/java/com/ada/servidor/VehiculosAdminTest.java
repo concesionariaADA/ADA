@@ -51,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Read-only vehicle lists of the admin (T8, S11): {@code GET /api/admin/vehiculos?tipo=...}
  * through the real server and the real {@link ServicioStock} over an in-memory repository,
  * plus the three pages and their script served from the real {@code frontend/} directory.
- * Also the "Tipos de condición" module (T9, S12): {@code GET /api/admin/condiciones} and its page.
+ * Also the "Tipos de condición" module (T9, S12): {@code GET /api/admin/condiciones} and its page,
+ * and the "Tipos de estado" module (T10, S13): {@code GET /api/admin/estados} and its page.
  */
 class VehiculosAdminTest {
 
@@ -428,6 +429,127 @@ class VehiculosAdminTest {
         String siguiente = menu.substring(entrada + tiposVehiculo.length()).stripLeading();
         assertTrue(siguiente.startsWith("{ texto: \"Tipos de condición\", url: \"/admin/condiciones\" }"),
                 siguiente);
+    }
+
+    // --- Tipos de estado (T10, S13) ---
+
+    private static final String RUTA_ESTADOS = "/api/admin/estados";
+
+    @Test
+    void estadosConSesionDevuelveCadaEstadoConLosVehiculosActivos() throws Exception {
+        cargarUnoDeCadaTipo();
+        Automovil borrado = auto("8AJBA3CD1N0000002");
+        repositorio.guardar(borrado);
+        stock.darDeBaja(borrado.getId());
+        iniciar();
+        HttpResponse<String> respuesta = get(RUTA_ESTADOS, sesion());
+        assertEquals(200, respuesta.statusCode());
+        assertEquals(JSON, tipo(respuesta));
+        assertEquals("no-store", respuesta.headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("[{\"codigo\":\"DISPONIBLE\",\"descripcion\":\"Disponible\",\"vehiculos\":1},"
+                + "{\"codigo\":\"RESERVADA\",\"descripcion\":\"Reservada\",\"vehiculos\":1},"
+                + "{\"codigo\":\"VENDIDA\",\"descripcion\":\"Vendida\",\"vehiculos\":0},"
+                + "{\"codigo\":\"FUERA_DE_EXHIBICION\",\"descripcion\":\"Fuera de exhibición\",\"vehiculos\":1}]",
+                respuesta.body());
+    }
+
+    @Test
+    void estadosSinVehiculosListaTodosConCero() throws Exception {
+        iniciar();
+        HttpResponse<String> respuesta = get(RUTA_ESTADOS, sesion());
+        assertEquals(200, respuesta.statusCode());
+        assertEquals("[{\"codigo\":\"DISPONIBLE\",\"descripcion\":\"Disponible\",\"vehiculos\":0},"
+                + "{\"codigo\":\"RESERVADA\",\"descripcion\":\"Reservada\",\"vehiculos\":0},"
+                + "{\"codigo\":\"VENDIDA\",\"descripcion\":\"Vendida\",\"vehiculos\":0},"
+                + "{\"codigo\":\"FUERA_DE_EXHIBICION\",\"descripcion\":\"Fuera de exhibición\",\"vehiculos\":0}]",
+                respuesta.body());
+    }
+
+    @Test
+    void estadosSinSesionDevuelve401SinConsultarElStock() throws Exception {
+        iniciar();
+        for (String token : new String[] {null, "x".repeat(43)}) {
+            HttpResponse<String> respuesta = get(RUTA_ESTADOS, token);
+            assertEquals(401, respuesta.statusCode(), String.valueOf(token));
+            assertEquals("{\"error\":\"no autorizado\"}", respuesta.body());
+        }
+        assertEquals(0, repositorio.consultas.get());
+    }
+
+    @Test
+    void estadosConOtroMetodoDevuelve405ConAllowGetSinConsultarElStock() throws Exception {
+        iniciar();
+        String token = sesion();
+        for (String metodo : new String[] {"POST", "PUT", "DELETE"}) {
+            HttpResponse<String> respuesta = enviar(solicitud(RUTA_ESTADOS, token)
+                    .method(metodo, HttpRequest.BodyPublishers.noBody()).build());
+            assertEquals(405, respuesta.statusCode(), metodo);
+            assertEquals("GET", respuesta.headers().firstValue("Allow").orElse(""), metodo);
+            assertEquals(JSON, tipo(respuesta), metodo);
+        }
+        assertEquals(0, repositorio.consultas.get());
+    }
+
+    @Test
+    void estadosConErrorDeBaseDevuelve500OkFalse() throws Exception {
+        repositorio.fallar = true;
+        iniciar();
+        HttpResponse<String> respuesta = get(RUTA_ESTADOS, sesion());
+        assertEquals(500, respuesta.statusCode());
+        assertEquals("{\"ok\":false}", respuesta.body());
+    }
+
+    @Test
+    void estadosSinServicioDeStockDevuelve404() throws Exception {
+        ServicioAutenticacion servicio = servicio();
+        servidor = new ServidorWeb(0, ServidorWeb.FRONTEND_POR_DEFECTO, servicio,
+                () -> new ResumenPanel(1, 2, 3, 4, 5, 6), null);
+        servidor.agregarFiltroAdmin(new FiltroSesion(servicio));
+        servidor.iniciar();
+        HttpResponse<String> respuesta = get(RUTA_ESTADOS, sesion());
+        assertEquals(404, respuesta.statusCode());
+        assertEquals("{\"error\":\"no encontrado\"}", respuesta.body());
+    }
+
+    @Test
+    void paginaDeEstadosSeSirveConSesionConTablaYScript() throws Exception {
+        iniciar();
+        HttpResponse<String> respuesta = get("/admin/estados", sesion());
+        String html = respuesta.body();
+        assertEquals(200, respuesta.statusCode());
+        assertTrue(tipo(respuesta).startsWith("text/html"));
+        assertTrue(html.contains("<title>Tipos de estado - ADA Admin</title>"), html);
+        assertTrue(html.contains("id=\"estados-filas\""), html);
+        assertTrue(html.contains("id=\"estados-error\""), html);
+        assertTrue(html.contains("Cargando…"), html);
+        for (String columna : new String[] {"Código", "Descripción", "Vehículos"}) {
+            assertTrue(html.contains(">" + columna + "</th>"), columna);
+        }
+        for (String script : new String[] {"/js/tema-admin.js", "/js/api.js", "/js/menu-admin.js",
+                "/js/estados-admin.js"}) {
+            assertTrue(html.contains(script), script);
+        }
+        HttpResponse<String> sinSesion = get("/admin/estados", null);
+        assertEquals(302, sinSesion.statusCode());
+        assertEquals("/admin/login", sinSesion.headers().firstValue("Location").orElse(""));
+    }
+
+    @Test
+    void scriptDeEstadosUsaLaApiYElMenuTieneLaEntradaTrasTiposDeCondicion() throws Exception {
+        iniciar();
+        HttpResponse<String> script = get("/js/estados-admin.js", null);
+        assertEquals(200, script.statusCode());
+        assertTrue(script.body().contains("window.Api.estados("));
+        assertFalse(script.body().contains("fetch("), "every API call lives in api.js");
+        String api = get("/js/api.js", null).body();
+        assertTrue(api.contains("obtenerJsonAdmin(\"/api/admin/estados\")"));
+        assertTrue(api.contains("estados: estados"));
+        String menu = get("/js/menu-admin.js", null).body();
+        String condiciones = "{ texto: \"Tipos de condición\", url: \"/admin/condiciones\" },";
+        int entrada = menu.indexOf(condiciones);
+        assertTrue(entrada > menu.indexOf("titulo: \"VEHÍCULOS\""), "Tipos de condición missing");
+        String siguiente = menu.substring(entrada + condiciones.length()).stripLeading();
+        assertTrue(siguiente.startsWith("{ texto: \"Tipos de estado\", url: \"/admin/estados\" }"), siguiente);
     }
 
     // --- Data ---
