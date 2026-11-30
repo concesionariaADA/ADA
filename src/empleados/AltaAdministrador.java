@@ -2,15 +2,30 @@ package empleados;
 
 import java.sql.SQLException;
 
-/** Stores a new ADMINISTRATIVA employee; separated so the rules can be tested without a database. */
+/**
+ * Guarda un empleado nuevo con función ADMINISTRATIVA; está separada para poder probar las
+ * reglas de {@link RegistroAdministrador} sin base de datos.
+ *
+ * <p>[Interfaz] interfaz funcional ({@code @FunctionalInterface}): en los tests se implementa con
+ * una lambda; en producción con {@link AltaAdministradorJdbc}.
+ *
+ * <p>[Patrón de diseño: Inyección de dependencias] {@link RegistroAdministrador} la recibe por
+ * constructor.
+ */
 @FunctionalInterface
 public interface AltaAdministrador {
 
     /**
-     * Inserts the employee with function ADMINISTRATIVA.
+     * Inserta el empleado con función ADMINISTRATIVA.
      *
-     * @param hash password hash produced by {@code HashContrasena}; never a plain password
-     * @throws SQLException on database errors, including unique violations (SQLState 23505)
+     * @param legajo   legajo del empleado (RN21)
+     * @param nombre   nombre
+     * @param apellido apellido
+     * @param usuario  nombre de usuario para ingresar al {@code /admin}
+     * @param hash     hash de la contraseña generado por {@code HashContrasena}; nunca una
+     *                 contraseña en texto plano
+     * @throws SQLException ante errores de la base de datos, incluidas las violaciones de clave
+     *                      única (SQLState 23505)
      */
     void insertar(String legajo, String nombre, String apellido, String usuario, String hash) throws SQLException;
 }

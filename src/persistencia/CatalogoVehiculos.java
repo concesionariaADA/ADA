@@ -4,19 +4,44 @@ import modelo.TipoVehiculo;
 
 import java.util.List;
 
-/** Brands and models a vehicle can be registered with. */
+/**
+ * Catálogo de marcas y modelos con los que se puede dar de alta un vehículo.
+ *
+ * <p>[Interfaz] define el contrato que usa la capa de negocio ({@code ServicioStock}) sin
+ * depender de cómo se guardan los datos; la implementación real es
+ * {@link CatalogoVehiculosJdbc}.
+ *
+ * <p>[Colecciones] las búsquedas devuelven {@link List} de {@link ElementoCatalogo}.
+ */
 public interface CatalogoVehiculos {
 
-    /** Active brands offered in the type whose name contains the text, ignoring case, by name. */
+    /**
+     * Busca las marcas activas que se ofrecen en el tipo de vehículo y cuyo nombre contiene el
+     * texto, sin distinguir mayúsculas de minúsculas, ordenadas por nombre.
+     *
+     * @param tipo  tipo de vehículo (automóvil, camioneta o motocicleta)
+     * @param texto parte del nombre de la marca a buscar; vacío o {@code null} trae todas
+     * @return marcas encontradas (lista vacía si no hay ninguna)
+     */
     List<ElementoCatalogo> buscarMarcas(TipoVehiculo tipo, String texto);
 
-    /** Active models of the brand in the type, by name. */
+    /**
+     * Lista los modelos activos de la marca para el tipo de vehículo, ordenados por nombre.
+     *
+     * @param marcaId id de la marca
+     * @param tipo    tipo de vehículo
+     * @return modelos de la marca (lista vacía si no tiene)
+     */
     List<ElementoCatalogo> listarModelos(int marcaId, TipoVehiculo tipo);
 
     /**
-     * Adds a model to the brand in the type; the brand must be offered in that type (RN03 c).
+     * Agrega un modelo nuevo a la marca en el tipo de vehículo; la marca debe ofrecerse en ese
+     * tipo (RN03 c).
      *
-     * @return id of the new model
+     * @param marcaId id de la marca
+     * @param tipo    tipo de vehículo del modelo
+     * @param nombre  nombre del modelo
+     * @return id del modelo creado
      */
     int crearModelo(int marcaId, TipoVehiculo tipo, String nombre);
 }

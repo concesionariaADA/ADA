@@ -15,55 +15,74 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Stores the images uploaded from {@code /admin} (brand logos, vehicle web images) as physical
- * files of the project, under {@code <frontend>/img/<subcarpeta>/} (S5, D27, Issue #20), where
- * the public static handler serves them at {@code /img/**}.
+ * Guarda las imágenes subidas desde {@code /admin} (logos de marca, imágenes web de vehículos)
+ * como archivos físicos del proyecto, en {@code <frontend>/img/<subcarpeta>/} (S5, D27, Issue
+ * #20), donde el manejador estático público las sirve en {@code /img/**}.
  *
  * <ul>
- *   <li>The format is decided by the content (magic bytes): PNG, JPEG, WEBP, GIF, BMP or AVIF.
- *       The file name and the {@code Content-Type} sent by the browser are never trusted. SVG is
- *       refused because it can carry script.</li>
- *   <li>At most {@value #TAMANO_MAXIMO} bytes.</li>
- *   <li>Every file gets a random UUID name, so no client text ever reaches a path. Replaced
- *       images are never deleted.</li>
+ *   <li>El formato se decide por el contenido (magic bytes, los primeros bytes que identifican
+ *       cada formato): PNG, JPEG, WEBP, GIF, BMP o AVIF. Nunca se confía en el nombre del archivo
+ *       ni en el {@code Content-Type} que envía el navegador. SVG se rechaza porque puede contener
+ *       scripts.</li>
+ *   <li>Como máximo {@value #TAMANO_MAXIMO} bytes.</li>
+ *   <li>Cada archivo recibe un nombre UUID aleatorio, así ningún texto del cliente llega nunca a
+ *       una ruta. Las imágenes reemplazadas nunca se borran.</li>
  * </ul>
+ *
+ * <p>[Seguridad] validación de subidas por magic bytes, límite de tamaño y nombres generados por
+ * el servidor. [Excepciones] los rechazos se informan con {@link ImagenInvalidaException}, que
+ * lleva el código HTTP (400, 413 o 415) que debe responder el manejador.
  */
 final class AlmacenImagenes {
 
-    /** Folder of the brand logos. */
+    /** Carpeta de los logos de marca. */
     static final String MARCAS = "marcas";
-    /** Folder of the vehicle web images. */
+    /** Carpeta de las imágenes web de vehículos. */
     static final String VEHICULOS = "vehiculos";
 
-    /** Largest image accepted: 2 MB. */
+    /** Imagen más grande aceptada: 2 MB. */
     static final int TAMANO_MAXIMO = 2 * 1024 * 1024;
 
+    /** Mensaje para una subida vacía (400). */
     static final String ERROR_VACIA = "Elija una imagen.";
+    /** Mensaje para un formato no admitido (415). */
     static final String ERROR_FORMATO = "Formato de imagen no admitido. Use PNG, JPG, WEBP, GIF, BMP o AVIF.";
+    /** Mensaje para una imagen demasiado grande (413). */
     static final String ERROR_TAMANO = "La imagen supera el máximo de 2 MB.";
 
+    /** Subcarpetas válidas de {@code img/}. */
     private static final Set<String> SUBCARPETAS = Set.of(MARCAS, VEHICULOS);
+    /** Forma exacta de una ruta que produce esta clase: {@code /img/<carpeta>/<uuid>.<ext>}. */
     private static final Pattern RUTA_PROPIA = Pattern.compile(
             "/img/(marcas|vehiculos)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
                     + "\\.(png|jpg|webp|gif|bmp|avif)");
-    /** BMP DIB header sizes: OS/2 1.x, BITMAPINFOHEADER, V2, V3, OS/2 2.x, V4, V5. */
+    /** Tamaños de la cabecera DIB de BMP: OS/2 1.x, BITMAPINFOHEADER, V2, V3, OS/2 2.x, V4, V5. */
     private static final Set<Integer> CABECERAS_BMP = Set.of(12, 40, 52, 56, 64, 108, 124);
 
+    /** Carpeta absoluta {@code <frontend>/img}. */
     private final Path directorioImagenes;
 
-    /** @param directorioFrontend base directory of the frontend; images go to its {@code img/}. */
+    /**
+     * Crea el almacén.
+     *
+     * @param directorioFrontend carpeta base del frontend; las imágenes van a su {@code img/}
+     */
     AlmacenImagenes(Path directorioFrontend) {
         this.directorioImagenes = directorioFrontend.toAbsolutePath().normalize().resolve("img");
     }
 
     /**
-     * Reads the raw request body as an image, at most {@value #TAMANO_MAXIMO} bytes plus one,
-     * so a larger upload is refused without reading it all.
+     * Lee el cuerpo crudo de la petición como imagen, como máximo {@value #TAMANO_MAXIMO} bytes más
+     * uno, así una subida más grande se rechaza sin leerla entera.
      *
-     * @throws ImagenInvalidaException 413 when the body is larger than the limit
+     * @param intercambio petición HTTP cuyo cuerpo son los bytes de la imagen
+     * @return los bytes leídos
+     * @throws IOException             si falla la lectura del cuerpo
+     * @throws ImagenInvalidaException 413 cuando el cuerpo supera el límite
      */
     static byte[] leerCuerpo(HttpExchange intercambio) throws IOException, ImagenInvalidaException {
         byte[] datos;
+        // Se lee un byte más que el máximo: si llegan, la imagen excede el límite.
         try (InputStream entrada = intercambio.getRequestBody()) {
             datos = entrada.readNBytes(TAMANO_MAXIMO + 1);
         }
@@ -74,12 +93,15 @@ final class AlmacenImagenes {
     }
 
     /**
-     * Checks the image and writes it with a random name.
+     * Valida la imagen y la escribe con un nombre aleatorio.
      *
-     * @param subcarpeta {@link #MARCAS} or {@link #VEHICULOS}
-     * @return the public path, e.g. {@code /img/marcas/<uuid>.png}
-     * @throws ImagenInvalidaException when it is empty (400), too large (413) or not an accepted format (415)
-     * @throws IOException             when the file cannot be written
+     * @param subcarpeta {@link #MARCAS} o {@link #VEHICULOS}
+     * @param datos      bytes de la imagen
+     * @return la ruta pública, p. ej. {@code /img/marcas/<uuid>.png}
+     * @throws ImagenInvalidaException cuando está vacía (400), es demasiado grande (413) o no tiene
+     *                                 un formato aceptado (415)
+     * @throws IOException             cuando no se puede escribir el archivo
+     * @throws IllegalArgumentException si la subcarpeta no es una de las conocidas
      */
     String guardar(String subcarpeta, byte[] datos) throws ImagenInvalidaException, IOException {
         if (!SUBCARPETAS.contains(subcarpeta)) {
@@ -96,36 +118,51 @@ final class AlmacenImagenes {
         Path carpeta = directorioImagenes.resolve(subcarpeta);
         Files.createDirectories(carpeta);
         String nombre = UUID.randomUUID() + "." + extension;
+        // CREATE_NEW falla si el archivo ya existe: nunca se pisa una imagen existente.
         Files.write(carpeta.resolve(nombre), datos, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         return "/img/" + subcarpeta + "/" + nombre;
     }
 
     /**
-     * Deletes a file this store has just written, when saving its path in the database failed.
-     * Only paths with the exact shape this class produces are touched; anything else is ignored.
+     * Borra un archivo que este almacén acaba de escribir, cuando falló guardar su ruta en la base.
+     * Solo se tocan rutas con la forma exacta que produce esta clase; cualquier otra se ignora.
+     *
+     * @param ruta ruta pública devuelta por {@link #guardar(String, byte[])}
      */
     void descartar(String ruta) {
+        // [Seguridad] la expresión regular garantiza que la ruta no apunte fuera de img/.
         if (ruta == null || !RUTA_PROPIA.matcher(ruta).matches()) {
             return;
         }
         try {
             Files.deleteIfExists(directorioImagenes.resolve(ruta.substring("/img/".length())));
         } catch (IOException e) {
+            // Limpieza de mejor esfuerzo: un fallo solo se registra, no interrumpe la respuesta.
             System.err.println("Admin images: could not discard an unused image: " + e.getMessage());
         }
     }
 
-    /** File extension of the accepted format the bytes start with, or empty. */
+    /**
+     * Devuelve la extensión del formato aceptado con el que empiezan los bytes, o vacío.
+     *
+     * @param datos bytes de la imagen
+     * @return {@code png}, {@code jpg}, {@code gif}, {@code webp}, {@code bmp} o {@code avif}; o
+     *         {@link Optional#empty()} si no es ninguno
+     */
     static Optional<String> detectarExtension(byte[] datos) {
+        // PNG: 89 'P' 'N' 'G' 0D 0A 1A 0A.
         if (empiezaCon(datos, 0, (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A)) {
             return Optional.of("png");
         }
+        // JPEG: FF D8 FF.
         if (empiezaCon(datos, 0, (byte) 0xFF, (byte) 0xD8, (byte) 0xFF)) {
             return Optional.of("jpg");
         }
+        // GIF: "GIF87a" o "GIF89a".
         if (empiezaCon(datos, 0, 'G', 'I', 'F', '8', '7', 'a') || empiezaCon(datos, 0, 'G', 'I', 'F', '8', '9', 'a')) {
             return Optional.of("gif");
         }
+        // WEBP: contenedor "RIFF" con "WEBP" en el byte 8.
         if (empiezaCon(datos, 0, 'R', 'I', 'F', 'F') && empiezaCon(datos, 8, 'W', 'E', 'B', 'P')) {
             return Optional.of("webp");
         }
@@ -138,24 +175,38 @@ final class AlmacenImagenes {
         return Optional.empty();
     }
 
-    /** "BM" plus a known DIB header size, so a text that starts with "BM" is not taken as one. */
+    /**
+     * "BM" más un tamaño de cabecera DIB conocido, así un texto que empieza con "BM" no se toma
+     * por BMP.
+     *
+     * @param datos bytes de la imagen
+     * @return true si los bytes son un BMP
+     */
     private static boolean esBmp(byte[] datos) {
+        // El tamaño de la cabecera DIB es un entero de 4 bytes en el desplazamiento 14.
         return datos.length >= 26 && empiezaCon(datos, 0, 'B', 'M')
                 && CABECERAS_BMP.contains(enteroLittleEndian(datos, 14));
     }
 
-    /** ISO BMFF {@code ftyp} box whose major or a compatible brand is {@code avif} or {@code avis}. */
+    /**
+     * Caja {@code ftyp} de ISO BMFF cuya marca principal o alguna compatible es {@code avif} o
+     * {@code avis}.
+     *
+     * @param datos bytes de la imagen
+     * @return true si los bytes son un AVIF
+     */
     private static boolean esAvif(byte[] datos) {
         if (datos.length < 16 || !empiezaCon(datos, 4, 'f', 't', 'y', 'p')) {
             return false;
         }
+        // Los primeros 4 bytes son el tamaño de la caja en big-endian; se arma con desplazamientos.
         long tamanoCaja = ((datos[0] & 0xFFL) << 24) | ((datos[1] & 0xFFL) << 16)
                 | ((datos[2] & 0xFFL) << 8) | (datos[3] & 0xFFL);
         int fin = (int) Math.min(datos.length, Math.max(16, tamanoCaja));
         if (esMarcaAvif(datos, 8)) {
             return true;
         }
-        // Compatible brands start after the major brand (4 bytes) and the minor version (4 bytes).
+        // Las marcas compatibles empiezan después de la marca principal (4 bytes) y la versión menor (4 bytes).
         for (int i = 16; i + 4 <= fin; i += 4) {
             if (esMarcaAvif(datos, i)) {
                 return true;
@@ -164,15 +215,40 @@ final class AlmacenImagenes {
         return false;
     }
 
+    /**
+     * Indica si en {@code desde} hay una marca {@code avif} o {@code avis}.
+     *
+     * @param datos bytes de la imagen
+     * @param desde posición de la marca
+     * @return true si es una marca AVIF
+     */
     private static boolean esMarcaAvif(byte[] datos, int desde) {
         return empiezaCon(datos, desde, 'a', 'v', 'i', 'f') || empiezaCon(datos, desde, 'a', 'v', 'i', 's');
     }
 
+    /**
+     * Lee un entero de 4 bytes en orden little-endian (el byte menos significativo primero).
+     *
+     * @param datos bytes de la imagen
+     * @param desde posición del primer byte
+     * @return el entero leído
+     */
     private static int enteroLittleEndian(byte[] datos, int desde) {
+        // "& 0xFF" convierte cada byte (con signo en Java) a su valor sin signo 0..255.
         return (datos[desde] & 0xFF) | ((datos[desde + 1] & 0xFF) << 8)
                 | ((datos[desde + 2] & 0xFF) << 16) | ((datos[desde + 3] & 0xFF) << 24);
     }
 
+    /**
+     * Indica si los bytes, a partir de {@code desde}, coinciden con la firma.
+     *
+     * <p>Usa varargs ({@code int... firma}) para escribir cada firma como una lista de valores.
+     *
+     * @param datos bytes de la imagen
+     * @param desde posición inicial
+     * @param firma bytes esperados
+     * @return true si hay suficientes bytes y todos coinciden
+     */
     private static boolean empiezaCon(byte[] datos, int desde, int... firma) {
         if (datos.length < desde + firma.length) {
             return false;
