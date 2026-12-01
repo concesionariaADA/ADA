@@ -273,7 +273,8 @@ class FrontOfficeTest {
         HttpResponse<String> respuesta = get("/marca?id=1");
         assertEquals(200, respuesta.statusCode());
         assertEquals("text/html; charset=utf-8", respuesta.headers().firstValue("Content-Type").orElse(""));
-        String html = respuesta.body();
+        // A Windows checkout with core.autocrlf=true serves the page with CRLF; compare with LF.
+        String html = respuesta.body().replace("\r\n", "\n");
         for (String esperado : List.of("id=\"filtros\"", "id=\"filtro-modelo\"", "id=\"filtro-condicion\"",
                 "id=\"filtro-tipo\"", "id=\"filtro-anio-desde\"", "id=\"filtro-anio-hasta\"",
                 "id=\"filtro-precio-desde\"", "id=\"filtro-precio-hasta\"", "id=\"limpiar-filtros\"",
@@ -291,10 +292,10 @@ class FrontOfficeTest {
         // The filter panel has no backdrop, so on wide screens it pushes the page instead of covering it.
         assertTrue(html.contains("id=\"filtros\" aria-labelledby=\"filtros-titulo\"\n       data-bs-backdrop=\"false\" "
                 + "data-bs-scroll=\"true\""), "filter panel without backdrop");
-        String script = get("/js/marca.js").body();
+        String script = get("/js/marca.js").body().replace("\r\n", "\n");
         assertTrue(script.contains("document.body.classList.add(\"fo-filtros-abiertos\")"));
         assertTrue(script.contains("document.body.classList.remove(\"fo-filtros-abiertos\")"));
-        String estilos = get("/css/estilos.css").body();
+        String estilos = get("/css/estilos.css").body().replace("\r\n", "\n");
         assertTrue(estilos.contains("body.fo-filtros-abiertos {\n    padding-left: 320px;"), "the page moves right");
         // L6: 0 km first, then usados, keeping the server order inside each group.
         assertTrue(script.contains("function ceroKmPrimero(lista)"), "sorts 0 km first");
