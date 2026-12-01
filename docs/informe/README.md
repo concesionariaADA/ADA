@@ -7,6 +7,8 @@
 | Archivo | Contenido |
 |---|---|
 | `Informe_TPI_ADA_Programacion_II.pdf` | Informe final (A4, con carátula, índice, cabecera y numeración de páginas) |
+| `guia-para-entender.md` | Guía para entender ADA desde cero (definiciones, ejemplos y preguntas para el oral) |
+| `Guia_para_entender_ADA.pdf` | La misma guía exportada a PDF |
 | `informe.html` | Fuente HTML del informe; los listados de código se copiaron del repositorio (commit `81d5d72`) |
 | `utn_logo.jpg` | Logo de la UTN usado en la carátula y la cabecera ([Wikimedia Commons, File:UTN_logo.jpg](https://commons.wikimedia.org/wiki/File:UTN_logo.jpg)) |
 | `mer.mmd`, `mer-a.mmd`, `mer-b.mmd` | MER en Mermaid: completo, vista de catálogo y stock, vista de personas y ventas |
