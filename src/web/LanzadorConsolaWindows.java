@@ -74,7 +74,7 @@ public final class LanzadorConsolaWindows implements LanzadorConsola {
      */
     ProcessBuilder construirProceso() {
         String java = javaHome + "\\bin\\java";
-        // chcp 65001 pasa la consola a UTF-8 para que se vean bien los acentos del menú.
+        // chcp 65001 pone la consola en UTF-8: la entrada se lee en UTF-8 (tildes y ñ que se escriban).
         String comandoInterno = "chcp 65001 >nul & \"" + java + "\" -cp \"" + classpath + "\" " + CLASE_CONSOLA;
         // Cada elemento de la lista es un argumento separado: no hay interpretación de un shell intermedio.
         List<String> comando = List.of("cmd", "/c", "start", "\"" + TITULO_VENTANA + "\"",

@@ -96,7 +96,7 @@ El menú de consola del Trabajo Final Integrador gestiona solo el stock de vehí
   ```
   java -cp "target/classes;target/dependency/*" consola.AppConsola
   ```
-  El menú se escribe sin tildes (clase `SalidaSinTildes`), así se ve bien en el `cmd` sin cambiar la página de códigos. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" consola.AppConsola`.
+  El menú se escribe sin tildes (clase `SalidaSinTildes`), así se ve bien en el `cmd` sin cambiar la página de códigos. Para *escribir* tildes o ñ en los datos (por ejemplo, el color «marrón»), ejecutar antes `chcp 65001`, porque la entrada se lee en UTF-8. Ejecutarlo desde la carpeta del proyecto, donde está el `.env`. Si no se copiaron las dependencias, también se puede armar el classpath con `mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt` y usar `java -cp "target/classes;<contenido de target/cp.txt>" consola.AppConsola`.
 - **Desde el `/admin`**: en el menú lateral, sección VEHÍCULOS, entrar a **Menú consola** y apretar **Abrir menú de consola**. Abre una ventana de terminal con el menú en la PC donde corre el servidor. Solo funciona desde esa misma PC y en Windows.
 
 ### Estructura del código
