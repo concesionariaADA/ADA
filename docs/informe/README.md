@@ -12,6 +12,7 @@
 | `mer.mmd`, `mer-a.mmd`, `mer-b.mmd` | MER en Mermaid: completo, vista de catálogo y stock, vista de personas y ventas |
 | `mer.svg`, `mer-a.svg`, `mer-b.svg` | MER exportado (lo usa `informe.html`) |
 | `render.js` | Script que imprime `informe.html` a PDF con Chrome |
+| `capturas/` | Capturas de la web (`web-*.jpg`) y del menú de consola (`consola-*.png`) del 30/11/2026, usadas en las secciones 3.5 y 4.7 |
 
 `informe.html` también usa las imágenes UML de `../uml/*.svg`.
 
