@@ -15,9 +15,16 @@ public final class ImagenInvalidaException extends Exception {
     // Versión de serialización de la excepción.
     private static final long serialVersionUID = 1L;
 
+    /** Código de estado HTTP con el que hay que responder. */
     // Código de estado HTTP que se devolverá al cliente.
     private final int codigo;
 
+    /**
+     * Crea la excepción con el código HTTP de la respuesta y el mensaje.
+     *
+     * @param codigo código de estado HTTP con el que hay que responder
+     * @param mensaje mensaje para el administrador
+     */
     // Constructor: recibe el código HTTP y el mensaje.
     public ImagenInvalidaException(int codigo, String mensaje) {
         // [Herencia] pasa el mensaje al constructor de Exception.
@@ -26,7 +33,11 @@ public final class ImagenInvalidaException extends Exception {
         this.codigo = codigo;
     }
 
-    /** Código HTTP: 400 vacía, 413 demasiado grande, 415 formato no soportado. */
+    /**
+     * Código HTTP: 400 vacía, 413 demasiado grande, 415 formato no soportado.
+     *
+     * @return código de estado HTTP
+     */
     public int getCodigo() {
         // Devuelve el código HTTP guardado.
         return codigo;

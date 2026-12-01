@@ -66,38 +66,63 @@ public abstract class Vehiculo implements Comercializable, Serializable {
     // [Wrapper] constante pública con el precio máximo, creada desde texto para no perder precisión.
     public static final BigDecimal PRECIO_MAXIMO = new BigDecimal("9999999999.99");
 
+    /** Id interno de la base de datos; {@code null} mientras el vehículo no se guardó. */
     // [Wrapper] id interno de la base de datos; null mientras el vehículo no se guardó.
     private Long id;
+    /** Número de serie: VIN para autos y camionetas, número de cuadro para motos. */
     // Número de serie: VIN para autos y camionetas, número de cuadro para motos.
     private String numeroSerie;
+    /** Id del modelo en el catálogo; {@code null} si no se eligió. */
     // [Wrapper] id del modelo en el catálogo; null si no se eligió.
     private Integer modeloId;
+    /** Nombre de la marca, para mostrar. */
     // Nombre de la marca (para mostrar).
     private String marca;
+    /** Nombre del modelo, para mostrar. */
     // Nombre del modelo (para mostrar).
     private String modelo;
+    /** Año de fabricación; {@code null} si no se cargó. */
     // [Wrapper] año de fabricación; null si no se cargó.
     private Integer anio;
+    /** Color de la unidad. */
     // Color de la unidad.
     private String color;
+    /** Kilometraje; {@code null} si no se cargó. */
     // [Wrapper] kilometraje; null si no se cargó.
     private Integer kilometraje;
+    /** Precio de venta. */
     // [Wrapper] precio de venta con decimales exactos.
     private BigDecimal precio;
+    /** Condición: nueva o usada. */
     // Condición: nueva o usada (enum).
     private Condicion condicion;
+    /** Estado comercial de la unidad. */
     // Estado comercial: disponible, reservada, vendida o fuera de exhibición (enum).
     private EstadoUnidad estado;
+    /** Transmisión: automática o mecánica. */
     // Transmisión: automática o mecánica (enum).
     private Transmision transmision;
 
-    /** Tipo del vehículo; cada subclase devuelve el suyo. */
+    /**
+     * Constructor sin argumentos que invocan las subclases; deja todos los atributos en
+     * {@code null}.
+     */
+    public Vehiculo() {
+    }
+
+    /**
+     * Tipo del vehículo; cada subclase devuelve el suyo.
+     *
+     * @return tipo del vehículo
+     */
     // [Clase abstracta] [Polimorfismo] método abstracto: sin cuerpo, lo implementa cada subclase.
     public abstract TipoVehiculo getTipo();
 
     /**
      * Datos propios del tipo que se muestran después de los datos comunes, por ejemplo
      * "Carrocería: Sedán". Cada subclase describe sus propios atributos.
+     *
+     * @return texto con los datos propios del tipo
      */
     // [Clase abstracta] [Polimorfismo] método abstracto implementado por cada subclase.
     public abstract String getDetalleTipo();
@@ -176,6 +201,7 @@ public abstract class Vehiculo implements Comercializable, Serializable {
      * Valida el formato de un número de serie no vacío, ya recortado y en mayúsculas. Por
      * defecto acepta cualquier texto; autos y camionetas exigen un VIN.
      *
+     * @param numeroSerie número de serie a validar
      * @throws DatoInvalidoException si el formato es incorrecto
      */
     // [Polimorfismo] método "gancho" con implementación por defecto; Automovil y Camioneta lo sobreescriben.
@@ -186,6 +212,7 @@ public abstract class Vehiculo implements Comercializable, Serializable {
     /**
      * Valida el año de fabricación: entre 1900 y el año próximo.
      *
+     * @param anio año de fabricación a validar
      * @throws DatoInvalidoException si falta o está fuera de rango
      */
     // Método estático: la consola lo usa para validar el año apenas se tipea.
@@ -202,6 +229,7 @@ public abstract class Vehiculo implements Comercializable, Serializable {
     /**
      * Valida que el color no esté vacío.
      *
+     * @param color color a validar
      * @throws DatoInvalidoException si falta
      */
     // Método estático reutilizado por la consola y por validar().
@@ -217,6 +245,8 @@ public abstract class Vehiculo implements Comercializable, Serializable {
      * Valida el kilometraje: nunca negativo, 0 para una unidad nueva y más de 0 para una usada
      * (RN17). Sin condición solo se aplican las dos primeras reglas.
      *
+     * @param condicion condición de la unidad; puede ser {@code null}
+     * @param kilometraje kilometraje a validar
      * @throws DatoInvalidoException con la primera regla que no se cumple
      */
     // Método estático reutilizado por la consola y por validar().
@@ -246,6 +276,7 @@ public abstract class Vehiculo implements Comercializable, Serializable {
     /**
      * Valida el precio: mayor a cero (RN15) y no mayor que {@link #PRECIO_MAXIMO}.
      *
+     * @param precio precio a validar
      * @throws DatoInvalidoException si falta, no es positivo o es demasiado grande
      */
     // Método estático reutilizado por la consola y por validar().
@@ -276,6 +307,9 @@ public abstract class Vehiculo implements Comercializable, Serializable {
     /**
      * Valida que un número de serie sea un número de chasis (VIN), el identificador de autos y
      * camionetas (D12). Se ignoran las mayúsculas/minúsculas y los espacios alrededor.
+     *
+     * @param numeroSerie número de serie a validar; no debe ser {@code null}
+     * @throws DatoInvalidoException si no tiene 17 caracteres, letras y números, sin I, O ni Q
      */
     // Método protegido y estático: lo usan las subclases Automovil y Camioneta (herencia).
     protected static void validarVin(String numeroSerie) throws DatoInvalidoException {
@@ -287,7 +321,12 @@ public abstract class Vehiculo implements Comercializable, Serializable {
         }
     }
 
-    /** Indica si un texto es null o solo tiene espacios. */
+    /**
+     * Indica si un texto es null o solo tiene espacios.
+     *
+     * @param texto texto a revisar
+     * @return {@code true} si es {@code null}, vacío o solo tiene espacios
+     */
     // Método auxiliar protegido, disponible para las subclases.
     protected static boolean estaVacio(String texto) {
         // isBlank() es true para "" o para texto con solo espacios; se controla null primero.
@@ -302,98 +341,176 @@ public abstract class Vehiculo implements Comercializable, Serializable {
         return estado == EstadoUnidad.DISPONIBLE;
     }
 
+    /**
+     * Devuelve el id interno de la base de datos.
+     *
+     * @return el id, o {@code null} si el vehículo todavía no se guardó
+     */
     // [JavaBean] getter del id.
     public Long getId() {
         // Devuelve el id interno.
         return id;
     }
 
+    /**
+     * Asigna el id interno; lo usa la persistencia al guardar.
+     *
+     * @param id id interno a asignar
+     */
     // [JavaBean] setter del id (lo asigna la persistencia al guardar).
     public void setId(Long id) {
         // Asigna el id recibido al atributo.
         this.id = id;
     }
 
-    /** Número de chasis (VIN) para autos y camionetas (D12), número de cuadro para motos (RN22). */
+    /**
+     * Número de chasis (VIN) para autos y camionetas (D12), número de cuadro para motos (RN22).
+     *
+     * @return número de serie, o {@code null} si no se cargó
+     */
     // [JavaBean] getter del número de serie.
     public String getNumeroSerie() {
         // Devuelve el número de serie.
         return numeroSerie;
     }
 
+    /**
+     * Asigna el número de serie sin validarlo.
+     *
+     * @param numeroSerie número de serie a asignar
+     */
     // [JavaBean] setter del número de serie.
     public void setNumeroSerie(String numeroSerie) {
         // Asigna el número de serie recibido al atributo.
         this.numeroSerie = numeroSerie;
     }
 
-    /** Id del modelo del catálogo ({@code modelo.id}). */
+    /**
+     * Id del modelo del catálogo ({@code modelo.id}).
+     *
+     * @return id del modelo, o {@code null} si no se eligió
+     */
     // [JavaBean] getter del id de modelo.
     public Integer getModeloId() {
         // Devuelve el id del modelo.
         return modeloId;
     }
 
+    /**
+     * Asigna el id del modelo del catálogo.
+     *
+     * @param modeloId id del modelo a asignar
+     */
     // [JavaBean] setter del id de modelo.
     public void setModeloId(Integer modeloId) {
         // Asigna el id de modelo recibido al atributo.
         this.modeloId = modeloId;
     }
 
+    /**
+     * Devuelve el nombre de la marca, para mostrar.
+     *
+     * @return nombre de la marca
+     */
     // [JavaBean] getter de la marca.
     public String getMarca() {
         // Devuelve el nombre de la marca.
         return marca;
     }
 
+    /**
+     * Asigna el nombre de la marca.
+     *
+     * @param marca nombre de la marca a asignar
+     */
     // [JavaBean] setter de la marca.
     public void setMarca(String marca) {
         // Asigna la marca recibida al atributo.
         this.marca = marca;
     }
 
+    /**
+     * Devuelve el nombre del modelo, para mostrar.
+     *
+     * @return nombre del modelo
+     */
     // [JavaBean] getter del modelo.
     public String getModelo() {
         // Devuelve el nombre del modelo.
         return modelo;
     }
 
+    /**
+     * Asigna el nombre del modelo.
+     *
+     * @param modelo nombre del modelo a asignar
+     */
     // [JavaBean] setter del modelo.
     public void setModelo(String modelo) {
         // Asigna el modelo recibido al atributo.
         this.modelo = modelo;
     }
 
+    /**
+     * Devuelve el año de fabricación.
+     *
+     * @return el año, o {@code null} si no se cargó
+     */
     // [JavaBean] getter del año.
     public Integer getAnio() {
         // Devuelve el año de fabricación.
         return anio;
     }
 
+    /**
+     * Asigna el año de fabricación sin validarlo.
+     *
+     * @param anio año a asignar
+     */
     // [JavaBean] setter del año.
     public void setAnio(Integer anio) {
         // Asigna el año recibido al atributo.
         this.anio = anio;
     }
 
+    /**
+     * Devuelve el color de la unidad.
+     *
+     * @return el color
+     */
     // [JavaBean] getter del color.
     public String getColor() {
         // Devuelve el color.
         return color;
     }
 
+    /**
+     * Asigna el color sin validarlo.
+     *
+     * @param color color a asignar
+     */
     // [JavaBean] setter del color.
     public void setColor(String color) {
         // Asigna el color recibido al atributo.
         this.color = color;
     }
 
+    /**
+     * Devuelve el kilometraje.
+     *
+     * @return el kilometraje, o {@code null} si no se cargó
+     */
     // [JavaBean] getter del kilometraje.
     public Integer getKilometraje() {
         // Devuelve el kilometraje.
         return kilometraje;
     }
 
+    /**
+     * Asigna el kilometraje sin validarlo.
+     *
+     * @param kilometraje kilometraje a asignar
+     */
     // [JavaBean] setter del kilometraje.
     public void setKilometraje(Integer kilometraje) {
         // Asigna el kilometraje recibido al atributo.
@@ -407,42 +524,77 @@ public abstract class Vehiculo implements Comercializable, Serializable {
         return precio;
     }
 
+    /**
+     * Asigna el precio de venta sin validarlo.
+     *
+     * @param precio precio a asignar
+     */
     // [JavaBean] setter del precio.
     public void setPrecio(BigDecimal precio) {
         // Asigna el precio recibido al atributo.
         this.precio = precio;
     }
 
+    /**
+     * Devuelve la condición (nueva o usada).
+     *
+     * @return la condición, o {@code null} si no se cargó
+     */
     // [JavaBean] getter de la condición.
     public Condicion getCondicion() {
         // Devuelve la condición (nueva/usada).
         return condicion;
     }
 
+    /**
+     * Asigna la condición sin validarla.
+     *
+     * @param condicion condición a asignar
+     */
     // [JavaBean] setter de la condición.
     public void setCondicion(Condicion condicion) {
         // Asigna la condición recibida al atributo.
         this.condicion = condicion;
     }
 
+    /**
+     * Devuelve el estado comercial.
+     *
+     * @return el estado, o {@code null} si no se cargó
+     */
     // [JavaBean] getter del estado.
     public EstadoUnidad getEstado() {
         // Devuelve el estado comercial.
         return estado;
     }
 
+    /**
+     * Asigna el estado comercial sin validarlo.
+     *
+     * @param estado estado a asignar
+     */
     // [JavaBean] setter del estado.
     public void setEstado(EstadoUnidad estado) {
         // Asigna el estado recibido al atributo.
         this.estado = estado;
     }
 
+    /**
+     * Devuelve la transmisión.
+     *
+     * @return la transmisión, o {@code null} si no se cargó
+     */
     // [JavaBean] getter de la transmisión.
     public Transmision getTransmision() {
         // Devuelve la transmisión.
         return transmision;
     }
 
+    /**
+     * Asigna la transmisión sin validarla.
+     *
+     * @param transmision transmisión a asignar
+     */
     // [JavaBean] setter de la transmisión.
     public void setTransmision(Transmision transmision) {
         // Asigna la transmisión recibida al atributo.
@@ -491,7 +643,12 @@ public abstract class Vehiculo implements Comercializable, Serializable {
                 + " [" + (estado == null ? "-" : estado.getDescripcion()) + "] - " + getDetalleTipo();
     }
 
-    /** Etiqueta de un valor enum opcional, "-" cuando no está cargado. */
+    /**
+     * Etiqueta de un valor enum opcional, "-" cuando no está cargado.
+     *
+     * @param valor constante a describir; puede ser {@code null}
+     * @return la descripción de {@code valor}, o "-" si es {@code null}
+     */
     // [Polimorfismo] recibe cualquier enum que implemente Descriptible (interfaz como tipo del parámetro).
     protected static String describir(Descriptible valor) {
         // Si es null devuelve "-"; si no, llama a getDescripcion() del enum concreto.

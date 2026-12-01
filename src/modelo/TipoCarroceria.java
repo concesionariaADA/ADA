@@ -11,10 +11,13 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum TipoCarroceria implements Descriptible {
 
+    /** Carrocería sedán (con baúl separado). */
     // Carrocería sedán (con baúl separado).
     SEDAN("Sedán"),
+    /** Carrocería hatchback (con portón trasero). */
     // Carrocería hatchback (con portón trasero).
     HATCHBACK("Hatchback"),
+    /** Carrocería coupé (dos puertas). */
     // Carrocería coupé (dos puertas).
     COUPE("Coupé");
 

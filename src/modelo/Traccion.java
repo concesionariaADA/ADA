@@ -13,8 +13,10 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum Traccion implements Descriptible {
 
+    /** Tracción simple, guardada como "4x2". */
     // Tracción simple, guardada como "4x2".
     T4X2("4x2"),
+    /** Tracción integral, guardada como "4x4". */
     // Tracción integral, guardada como "4x4".
     T4X4("4x4");
 
@@ -27,7 +29,11 @@ public enum Traccion implements Descriptible {
         this.valorBase = valorBase;
     }
 
-    /** Valor que se guarda en {@code camioneta.traccion}. */
+    /**
+     * Valor que se guarda en {@code camioneta.traccion}.
+     *
+     * @return texto guardado en la base, "4x2" o "4x4"
+     */
     public String getValorBase() {
         // Devuelve el texto guardado en la base.
         return valorBase;
@@ -43,6 +49,8 @@ public enum Traccion implements Descriptible {
     /**
      * Devuelve la tracción guardada con el valor indicado.
      *
+     * @param valor texto guardado en la base de datos
+     * @return la tracción cuyo valor guardado es igual a {@code valor}
      * @throws IllegalArgumentException si el valor no es "4x2" ni "4x4"
      */
     // [Patrón de diseño: Factory Method estático] convierte el texto guardado en la constante del enum.

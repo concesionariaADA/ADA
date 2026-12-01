@@ -12,8 +12,10 @@ package modelo;
 // [Enum] [Interfaz] enum que implementa Descriptible.
 public enum Condicion implements Descriptible {
 
+    /** Unidad 0 km. */
     // Constante para una unidad 0 km, con su etiqueta "Nueva".
     NUEVA("Nueva"),
+    /** Unidad usada (más de 0 km). */
     // Constante para una unidad usada, con su etiqueta "Usada".
     USADA("Usada");
 

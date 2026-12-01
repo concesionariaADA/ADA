@@ -27,6 +27,7 @@ public class Automovil extends Vehiculo {
     // Versión de serialización (Vehiculo implementa Serializable).
     private static final long serialVersionUID = 1L;
 
+    /** Carrocería del automóvil. */
     // Carrocería del auto (sedán, hatchback o coupé); atributo propio de esta subclase.
     private TipoCarroceria carroceria;
 
@@ -68,12 +69,22 @@ public class Automovil extends Vehiculo {
         }
     }
 
+    /**
+     * Devuelve la carrocería del automóvil.
+     *
+     * @return la carrocería, o {@code null} si no se cargó
+     */
     // [JavaBean] getter de la carrocería.
     public TipoCarroceria getCarroceria() {
         // Devuelve la carrocería.
         return carroceria;
     }
 
+    /**
+     * Asigna la carrocería sin validarla; la valida {@link #validar()}.
+     *
+     * @param carroceria carrocería a asignar
+     */
     // [JavaBean] setter de la carrocería (no valida; valida la capa de negocio con validar()).
     public void setCarroceria(TipoCarroceria carroceria) {
         // Asigna la carrocería recibida al atributo.

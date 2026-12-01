@@ -19,6 +19,10 @@ import java.sql.SQLException;
  */
 public final class AltaAdministradorJdbc implements AltaAdministrador {
 
+    /** Crea el repositorio; la conexión se abre en cada operación. */
+    public AltaAdministradorJdbc() {
+    }
+
     // Inserta el empleado; la función queda fija en 'ADMINISTRATIVA' dentro del propio SQL.
     private static final String INSERCION = "INSERT INTO empleado"
             + " (legajo, nombre, apellido, funcion, nombre_usuario, hash_contrasena)"
